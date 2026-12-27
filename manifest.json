@@ -1,9 +1,0 @@
-{
-  "name": "Darling — İkinize Özel",
-  "short_name": "Darling",
-  "start_url": "./index.html",
-  "display": "standalone",
-  "background_color": "#09090b",
-  "theme_color": "#09090b",
-  "orientation": "portrait"
-}
