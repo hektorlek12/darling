@@ -113,6 +113,7 @@ class DarlingWidgetProvider : AppWidgetProvider() {
             val intent = Intent(context, DarlingWidgetProvider::class.java).apply {
                 setPackage(context.packageName)
                 action = actionName
+                data = android.net.Uri.parse("darling-widget://$reqCode")
                 if (text != null) putExtra(EXTRA_TEXT, text)
             }
             return PendingIntent.getBroadcast(
@@ -170,8 +171,8 @@ class DarlingWidgetProvider : AppWidgetProvider() {
                         setRequestProperty("Content-Type", "application/json")
                         setRequestProperty("apikey", SUPABASE_KEY)
                         setRequestProperty("Authorization", "Bearer $SUPABASE_KEY")
-                        connectTimeout = 8000
-                        readTimeout = 8000
+                        connectTimeout = 4000
+                        readTimeout = 4000
                     }
                     val payloadText = if (!imageUrl.isNullOrBlank()) {
                         "[FOTO] $imageUrl"
@@ -218,8 +219,8 @@ class DarlingWidgetProvider : AppWidgetProvider() {
                     requestMethod = "GET"
                     setRequestProperty("apikey", SUPABASE_KEY)
                     setRequestProperty("Authorization", "Bearer $SUPABASE_KEY")
-                    connectTimeout = 8000
-                    readTimeout = 8000
+                    connectTimeout = 4000
+                    readTimeout = 4000
                 }
                 val code = conn.responseCode
                 if (code !in 200..299) {
@@ -271,8 +272,8 @@ class DarlingWidgetProvider : AppWidgetProvider() {
         private fun downloadScaledBitmap(imageUrl: String, maxSize: Int): Bitmap? {
             return try {
                 val conn = (URL(imageUrl).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 7000
-                    readTimeout = 7000
+                    connectTimeout = 4000
+                    readTimeout = 4000
                 }
                 val bytes = conn.inputStream.use { it.readBytes() }
                 conn.disconnect()
