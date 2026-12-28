@@ -97,7 +97,8 @@ jobs:
             mkdir -p android/app/src/main/res/drawable
             mkdir -p android/app/src/main/res/xml
             mkdir -p android/app/src/main/res/values
-            cp android-widget/*.kt android/app/src/main/java/com/darling/app/
+            rm -f android/app/src/main/java/com/darling/app/*.kt
+            cp android-widget/*.java android/app/src/main/java/com/darling/app/
             cp android-widget/darling_widget.xml android/app/src/main/res/layout/
             cp android-widget/darling_widget_bg.xml android/app/src/main/res/drawable/
             cp android-widget/darling_widget_btn.xml android/app/src/main/res/drawable/
@@ -314,6 +315,17 @@ jobs:
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
+
+      - name: Verify Widget & Location Classes Compiled
+        run: |
+          for cls in DarlingWidgetProvider DarlingQuickPopupActivity DarlingLocationHelper; do
+            FOUND=$(find android/app/build -name "${cls}.class" | head -n 1)
+            if [ -z "$FOUND" ]; then
+              echo "::error::MISSING compiled class: ${cls}.class"
+              exit 1
+            fi
+            echo "VERIFIED COMPILED: $FOUND"
+          done
 
       - name: Print APK SHA-1 and SHA-256 Fingerprints
         run: |
