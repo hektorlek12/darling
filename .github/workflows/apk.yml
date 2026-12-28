@@ -52,7 +52,6 @@ jobs:
           python3 - << 'PY'
           import math, os
           from PIL import Image, ImageDraw
-
           def draw_heart_icon(size):
               img = Image.new("RGBA", (size, size), (9, 9, 11, 255))
               draw = ImageDraw.Draw(img)
@@ -66,20 +65,54 @@ jobs:
                   pts.append((cx + x * scale, cy + y * scale))
               draw.polygon(pts, fill=(244, 63, 94, 255))
               return img
-
-          sizes = {
-              "mipmap-mdpi": 48,
-              "mipmap-hdpi": 72,
-              "mipmap-xhdpi": 96,
-              "mipmap-xxhdpi": 144,
-              "mipmap-xxxhdpi": 192,
-          }
-          for folder, sz in sizes.items():
+          for folder, sz in {"mipmap-mdpi":48,"mipmap-hdpi":72,"mipmap-xhdpi":96,"mipmap-xxhdpi":144,"mipmap-xxxhdpi":192}.items():
               d = f"android/app/src/main/res/{folder}"
               os.makedirs(d, exist_ok=True)
               icon = draw_heart_icon(sz)
               icon.save(f"{d}/ic_launcher.png")
               icon.save(f"{d}/ic_launcher_round.png")
+          PY
+
+      - name: Install Android Widget & Permissions
+        run: |
+          if [ -d android-widget ]; then
+            mkdir -p android/app/src/main/java/com/darling/app
+            mkdir -p android/app/src/main/res/layout
+            mkdir -p android/app/src/main/res/drawable
+            mkdir -p android/app/src/main/res/xml
+            cp android-widget/*.kt android/app/src/main/java/com/darling/app/
+            cp android-widget/darling_widget.xml android/app/src/main/res/layout/
+            cp android-widget/darling_widget_bg.xml android/app/src/main/res/drawable/
+            cp android-widget/darling_widget_btn.xml android/app/src/main/res/drawable/
+            cp android-widget/darling_widget_info.xml android/app/src/main/res/xml/
+          fi
+          python3 - << 'PY'
+          mp = "android/app/src/main/AndroidManifest.xml"
+          s = open(mp, "r", encoding="utf-8").read()
+          perms = [
+              '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />',
+              '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
+              '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
+          ]
+          for p in perms:
+              if p not in s:
+                  s = s.replace("<application", p + "\n    <application", 1)
+          widget_xml = """
+        <receiver android:name=".DarlingWidgetProvider" android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.darling.app.ACTION_NUDGE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/darling_widget_info" />
+        </receiver>
+        <activity
+            android:name=".DarlingQuickPopupActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar" />
+          """
+          if "DarlingWidgetProvider" not in s:
+              s = s.replace("</application>", widget_xml + "\n    </application>", 1)
+          open(mp, "w", encoding="utf-8").write(s)
           PY
 
       - name: Sync Capacitor
