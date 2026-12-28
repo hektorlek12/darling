@@ -1515,6 +1515,7 @@
     }
 
     function enterApp() {
+      setTimeout(startNudgesSync, 800);
       const me = currentUser();
       if (!me) return;
       document.getElementById('auth-screen').classList.add('hidden');
@@ -1725,10 +1726,156 @@
       saveState(); closeModal(); renderHome(); showToast('Şarkı güncellendi!', 'success');
     }
 
+    let nudgesSyncTimer = null;
+    async function pushNudgeToCloud(payload) {
+      try {
+        const bodyObj = {
+          couple_key: 'default',
+          sender_name: payload.sender || 'Darling',
+          type: payload.type || 'text',
+          text: payload.imageUrl ? `[FOTO] ${payload.imageUrl}` : (payload.text || '')
+        };
+        await fetch(`${SUPABASE_URL}/rest/v1/nudges`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': SUPABASE_PUBLISHABLE_KEY,
+            'Authorization': `Bearer ${SUPABASE_PUBLISHABLE_KEY}`
+          },
+          body: JSON.stringify(bodyObj)
+        });
+      } catch (e) {}
+    }
+
+    async function syncNudgesFromCloud() {
+      try {
+        const resp = await fetch(
+          `${SUPABASE_URL}/rest/v1/nudges?select=id,sender_name,type,text,created_at&order=created_at.desc&limit=25`,
+          {
+            headers: {
+              'apikey': SUPABASE_PUBLISHABLE_KEY,
+              'Authorization': `Bearer ${SUPABASE_PUBLISHABLE_KEY}`
+            }
+          }
+        );
+        if (!resp.ok) return;
+        const rows = await resp.json();
+        if (!Array.isArray(rows) || !rows.length) return;
+
+        const existingIds = new Set((state.nudges || []).map(n => String(n.sbId || n.id)));
+        const existingKeys = new Set((state.nudges || []).map(n => `${n.type}|${n.image || n.text}`));
+        let changed = false;
+
+        rows.slice().reverse().forEach(row => {
+          const sbId = 'sb_' + row.id;
+          if (existingIds.has(sbId)) return;
+          const rawText = String(row.text || '').trim();
+          if (!rawText) return;
+          const isPhoto = rawText.startsWith('[FOTO] ') || (row.type === 'photo' && /^https?:\/\//i.test(rawText));
+          const cleanUrl = isPhoto ? rawText.replace(/^\[FOTO\]\s*/, '').trim() : '';
+          const type = isPhoto ? 'photo' : 'text';
+          const dedupKey = `${type}|${isPhoto ? cleanUrl : rawText}`;
+          if (existingKeys.has(dedupKey)) return;
+
+          const created = row.created_at ? new Date(row.created_at) : new Date();
+          const hhmm = isNaN(created.getTime()) ? new Date().toTimeString().slice(0, 5) : created.toTimeString().slice(0, 5);
+          state.nudges.unshift({
+            id: sbId,
+            sbId,
+            sender: row.sender_name || 'Darling',
+            text: isPhoto ? 'Fotoğraf' : rawText,
+            image: isPhoto ? cleanUrl : undefined,
+            type,
+            silent: /sessiz/i.test(row.sender_name || ''),
+            createdAt: created.getTime() || Date.now(),
+            time: hhmm
+          });
+          existingIds.add(sbId);
+          existingKeys.add(dedupKey);
+          changed = true;
+        });
+
+        if (changed) {
+          state.nudges = state.nudges.slice(0, 40);
+          saveState();
+          renderHome();
+        }
+      } catch (e) {}
+    }
+
+    let nudgesRealtimeChannel = null;
+    function appendCloudNudgeRow(row, showLiveToast = false) {
+      if (!row || !row.id) return false;
+      const sbId = 'sb_' + row.id;
+      const rawText = String(row.text || '').trim();
+      if (!rawText) return false;
+      const existingIds = new Set((state.nudges || []).map(n => String(n.sbId || n.id)));
+      if (existingIds.has(sbId)) return false;
+
+      const isPhoto = rawText.startsWith('[FOTO] ') || (row.type === 'photo' && /^https?:\/\//i.test(rawText));
+      const cleanUrl = isPhoto ? rawText.replace(/^\[FOTO\]\s*/, '').trim() : '';
+      const type = isPhoto ? 'photo' : 'text';
+      const dedupKey = `${type}|${isPhoto ? cleanUrl : rawText}`;
+      const existingKeys = new Set((state.nudges || []).map(n => `${n.type}|${n.image || n.text}`));
+      if (existingKeys.has(dedupKey)) return false;
+
+      const created = row.created_at ? new Date(row.created_at) : new Date();
+      const hhmm = isNaN(created.getTime()) ? new Date().toTimeString().slice(0, 5) : created.toTimeString().slice(0, 5);
+      const item = {
+        id: sbId,
+        sbId,
+        sender: row.sender_name || 'Darling',
+        text: isPhoto ? 'Fotoğraf' : rawText,
+        image: isPhoto ? cleanUrl : undefined,
+        type,
+        silent: /sessiz/i.test(row.sender_name || ''),
+        createdAt: created.getTime() || Date.now(),
+        time: hhmm
+      };
+      state.nudges.unshift(item);
+      state.nudges = state.nudges.slice(0, 40);
+      saveState();
+      renderHome();
+      if (showLiveToast && !item.silent) {
+        showToast(`${item.sender}: ${isPhoto ? 'Fotoğraf gönderdi' : rawText}`, 'success');
+      }
+      return true;
+    }
+
+    function startNudgesSync() {
+      syncNudgesFromCloud();
+      // Instant real-time WebSocket stream (< 0.2s delivery)
+      if (sb && typeof sb.channel === 'function' && !nudgesRealtimeChannel) {
+        try {
+          nudgesRealtimeChannel = sb
+            .channel('darling-nudges-live')
+            .on(
+              'postgres_changes',
+              { event: 'INSERT', schema: 'public', table: 'nudges' },
+              (payload) => {
+                if (payload && payload.new) appendCloudNudgeRow(payload.new, true);
+              }
+            )
+            .subscribe();
+        } catch (e) {}
+      }
+      // Fallback sync on tab/app resume and gentle 30s backup poll
+      if (!window.__darlingNudgesVisHook) {
+        window.__darlingNudgesVisHook = true;
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') syncNudgesFromCloud();
+        });
+      }
+      if (nudgesSyncTimer) clearInterval(nudgesSyncTimer);
+      nudgesSyncTimer = setInterval(syncNudgesFromCloud, 30000);
+    }
+
     function sendNudge(text) {
       const me = currentUser();
-      state.nudges.unshift({ id: 'n' + Date.now(), sender: me ? me.name : 'Ben', text, time: new Date().toTimeString().slice(0,5), type: 'text', silent: state.silentMode });
+      const sender = me ? me.name : 'Ben';
+      state.nudges.unshift({ id: 'n' + Date.now(), sender, text, time: new Date().toTimeString().slice(0,5), type: 'text', silent: state.silentMode });
       saveState(); renderHome();
+      pushNudgeToCloud({ sender: state.silentMode ? `${sender} (Sessiz)` : sender, type: 'text', text });
       showToast(state.silentMode ? `Sessiz gönderildi: "${text}"` : `Gönderildi: "${text}"`, 'success');
     }
     function sendCustomNudge(e) {
@@ -1964,7 +2111,9 @@
         showToast('Buluta yükleniyor...');
         try {
           const url = await uploadToCloudinary(file, 'widget');
-          state.nudges.unshift({ id: 'n' + Date.now(), sender: currentUser()?.name || 'Ben', type: 'photo', image: url, createdAt: Date.now(), time: new Date().toTimeString().slice(0,5), silent: state.silentMode });
+          const sender = currentUser()?.name || 'Ben';
+          state.nudges.unshift({ id: 'n' + Date.now(), sender, type: 'photo', image: url, createdAt: Date.now(), time: new Date().toTimeString().slice(0,5), silent: state.silentMode });
+          pushNudgeToCloud({ sender: state.silentMode ? `${sender} (Sessiz)` : sender, type: 'photo', imageUrl: url });
           saveState(); renderHome(); showToast('Fotoğraf buluta yüklendi!', 'success'); return;
         } catch (e) {}
       }
