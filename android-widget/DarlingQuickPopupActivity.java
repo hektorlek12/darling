@@ -48,7 +48,7 @@ public class DarlingQuickPopupActivity extends Activity {
         LinearLayout outer = new LinearLayout(this);
         outer.setOrientation(LinearLayout.VERTICAL);
         outer.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        outer.setBackgroundColor(Color.parseColor("#66000000"));
+        outer.setBackgroundColor(Color.parseColor("#88000000"));
         outer.setPadding(24, 24, 24, 36);
         outer.setOnClickListener(v -> closePopup());
 
@@ -66,19 +66,29 @@ public class DarlingQuickPopupActivity extends Activity {
         TextView title = new TextView(this);
         title.setText("\u2665 Anlık Mesaj / Resim");
         title.setTextColor(Color.parseColor("#F43F5E"));
-        title.setTextSize(14f);
+        title.setTextSize(15f);
+        title.setPadding(0, 0, 0, 18);
+
+        GradientDrawable inputBg = new GradientDrawable();
+        inputBg.setColor(Color.parseColor("#18181B"));
+        inputBg.setStroke(2, Color.parseColor("#3F3F46"));
+        inputBg.setCornerRadius(20f);
 
         final EditText input = new EditText(this);
         input.setHint("Sevgiline mesaj yaz...");
         input.setHintTextColor(Color.parseColor("#71717A"));
-        input.setTextColor(Color.WHITE);
-        input.setTextSize(14f);
-        input.setPadding(20, 22, 20, 22);
+        input.setTextColor(Color.parseColor("#FFFFFF"));
+        input.setBackground(inputBg);
+        input.setTextSize(15f);
+        input.setPadding(28, 24, 28, 24);
+        input.setSingleLine(false);
+        input.setMaxLines(3);
 
         final CheckBox silentCheck = new CheckBox(this);
         silentCheck.setText("Sessiz gönder");
-        silentCheck.setTextColor(Color.parseColor("#A1A1AA"));
+        silentCheck.setTextColor(Color.parseColor("#D4D4D8"));
         silentCheck.setTextSize(12f);
+        silentCheck.setPadding(4, 16, 0, 8);
         silentBox = silentCheck;
 
         LinearLayout btnRow = new LinearLayout(this);
@@ -86,16 +96,13 @@ public class DarlingQuickPopupActivity extends Activity {
         btnRow.setGravity(Gravity.END);
         btnRow.setPadding(0, 16, 0, 0);
 
-        Button photoBtn = new Button(this);
-        photoBtn.setText("Resim");
+        Button photoBtn = makeStyledButton("Resim", "#18181B", "#A7F3D0", "#27272A");
         photoBtn.setOnClickListener(v -> openPhotoPicker());
 
-        Button cancelBtn = new Button(this);
-        cancelBtn.setText("Kapat");
+        Button cancelBtn = makeStyledButton("Kapat", "#18181B", "#E4E4E7", "#27272A");
         cancelBtn.setOnClickListener(v -> closePopup());
 
-        Button sendBtn = new Button(this);
-        sendBtn.setText("Gönder");
+        Button sendBtn = makeStyledButton("Gönder", "#F43F5E", "#FFFFFF", "#F43F5E");
         sendBtn.setOnClickListener(v -> {
             String txt = input.getText().toString().trim();
             if (txt.isEmpty()) {
@@ -107,17 +114,39 @@ public class DarlingQuickPopupActivity extends Activity {
             closePopup();
         });
 
-        btnRow.addView(photoBtn);
-        btnRow.addView(cancelBtn);
-        btnRow.addView(sendBtn);
+        LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        btnLp.setMargins(12, 0, 0, 0);
+
+        btnRow.addView(photoBtn, btnLp);
+        btnRow.addView(cancelBtn, btnLp);
+        btnRow.addView(sendBtn, btnLp);
+
+        LinearLayout.LayoutParams inputLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 
         card.addView(title);
-        card.addView(input, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        card.addView(input, inputLp);
         card.addView(silentCheck);
         card.addView(btnRow);
 
         outer.addView(card, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         setContentView(outer);
+    }
+
+    private Button makeStyledButton(String label, String bgHex, String textHex, String strokeHex) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(Color.parseColor(bgHex));
+        d.setStroke(2, Color.parseColor(strokeHex));
+        d.setCornerRadius(18f);
+        Button b = new Button(this);
+        b.setText(label);
+        b.setAllCaps(false);
+        b.setTextColor(Color.parseColor(textHex));
+        b.setTextSize(13f);
+        b.setBackground(d);
+        b.setPadding(28, 16, 28, 16);
+        return b;
     }
 
     private void closePopup() {
@@ -152,7 +181,6 @@ public class DarlingQuickPopupActivity extends Activity {
     }
 
     private void uploadPhotoAndSend(final Uri uri, final boolean silent) {
-        final DarlingQuickPopupActivity self = this;
         final android.content.Context appCtx = getApplicationContext();
         new Thread(() -> {
             try {
