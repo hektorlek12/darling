@@ -85,6 +85,9 @@ jobs:
             cp android-widget/darling_widget_bg.xml android/app/src/main/res/drawable/
             cp android-widget/darling_widget_btn.xml android/app/src/main/res/drawable/
             cp android-widget/darling_widget_info.xml android/app/src/main/res/xml/
+            for xf in android/app/src/main/res/layout/*.xml android/app/src/main/res/drawable/*.xml android/app/src/main/res/xml/*.xml; do
+              python3 -c "import sys; p=sys.argv[1]; t=open(p,encoding='utf-8').read().lstrip(); open(p,'w',encoding='utf-8').write(t)" "$xf"
+            done
           fi
           python3 - << 'PY'
           mp = "android/app/src/main/AndroidManifest.xml"
@@ -102,15 +105,39 @@ jobs:
               '    <intent-filter>\n'
               '        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />\n'
               '        <action android:name="com.darling.app.ACTION_NUDGE" />\n'
+              '        <action android:name="com.darling.app.ACTION_REFRESH" />\n'
               '    </intent-filter>\n'
               '    <meta-data android:name="android.appwidget.provider" android:resource="@xml/darling_widget_info" />\n'
               '</receiver>\n'
               '<activity android:name=".DarlingQuickPopupActivity" android:exported="false" '
-              'android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar" />'
+              'android:taskAffinity="" android:excludeFromRecents="true" android:noHistory="true" '
+              'android:launchMode="singleInstance" '
+              'android:theme="@android:style/Theme.Translucent.NoTitleBar" />'
           )
+          spotify_filter = (
+              '            <intent-filter>\n'
+              '                <action android:name="android.intent.action.VIEW" />\n'
+              '                <category android:name="android.intent.category.DEFAULT" />\n'
+              '                <category android:name="android.intent.category.BROWSABLE" />\n'
+              '                <data android:scheme="darling" android:host="spotify-callback" />\n'
+              '            </intent-filter>\n'
+          )
+          if 'android:scheme="darling"' not in s and "</activity>" in s:
+              s = s.replace("</activity>", spotify_filter + "        </activity>", 1)
           if "DarlingWidgetProvider" not in s:
               s = s.replace("</application>", widget_xml + "\n    </application>", 1)
           open(mp, "w", encoding="utf-8").write(s)
+          PY
+
+      - name: Configure Google Auth strings.xml
+        run: |
+          python3 - << 'PY'
+          sp = "android/app/src/main/res/values/strings.xml"
+          s = open(sp, "r", encoding="utf-8").read()
+          entry = '    <string name="server_client_id">165895168608-l8jaonn4sj7hav80tjlg5bof2v5vikso.apps.googleusercontent.com</string>'
+          if 'name="server_client_id"' not in s:
+              s = s.replace("</resources>", entry + "\n</resources>", 1)
+          open(sp, "w", encoding="utf-8").write(s)
           PY
 
       - name: Sync Capacitor
@@ -121,6 +148,10 @@ jobs:
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
+
+      - name: Print APK SHA-1 Fingerprint
+        run: |
+          keytool -printcert -jarfile android/app/build/outputs/apk/debug/app-debug.apk | grep -E "SHA1:|Owner:" || true
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
