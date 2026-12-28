@@ -114,6 +114,8 @@ jobs:
               '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />',
               '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
               '<uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />',
+              '<uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />',
+              '<uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />',
               '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
               '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />',
               '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
@@ -161,6 +163,44 @@ jobs:
           if 'name="server_client_id"' not in s:
               s = s.replace("</resources>", entry + "\n</resources>", 1)
           open(sp, "w", encoding="utf-8").write(s)
+          PY
+
+      - name: Wire Native Location Prompt Bridge
+        run: |
+          python3 - << 'PY'
+          import os
+          gp = "android/app/build.gradle"
+          if os.path.exists(gp):
+              g = open(gp, "r", encoding="utf-8").read()
+              dep = "implementation 'com.google.android.gms:play-services-location:21.3.0'"
+              if "play-services-location" not in g and "dependencies {" in g:
+                  g = g.replace("dependencies {", "dependencies {\n    " + dep, 1)
+                  open(gp, "w", encoding="utf-8").write(g)
+
+          mp = "android/app/src/main/java/com/darling/app/MainActivity.java"
+          if os.path.exists(mp):
+              m = open(mp, "r", encoding="utf-8").read()
+              if "DarlingLocationHelper" not in m:
+                  if "import android.os.Bundle;" not in m:
+                      m = m.replace("import com.getcapacitor.BridgeActivity;", "import android.os.Bundle;\nimport com.getcapacitor.BridgeActivity;", 1)
+                  if "onCreate(" in m:
+                      m = m.replace(
+                          "super.onCreate(savedInstanceState);",
+                          "super.onCreate(savedInstanceState);\n        if (this.bridge != null) { DarlingLocationHelper.attach(this, this.bridge.getWebView()); }",
+                          1
+                      )
+                  else:
+                      insert = (
+                          "\n    @Override\n"
+                          "    public void onCreate(Bundle savedInstanceState) {\n"
+                          "        super.onCreate(savedInstanceState);\n"
+                          "        if (this.bridge != null) { DarlingLocationHelper.attach(this, this.bridge.getWebView()); }\n"
+                          "    }\n"
+                      )
+                      idx = m.rfind("}")
+                      if idx != -1:
+                          m = m[:idx] + insert + m[idx:]
+                  open(mp, "w", encoding="utf-8").write(m)
           PY
 
       - name: Sync Capacitor
