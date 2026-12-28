@@ -1189,7 +1189,7 @@
       { id: 'an2', title: 'Attack on Titan', wikiTitle: 'Attack on Titan', category: 'anime', tag: 'Aksiyon Anime', year: '2013', gradient: 'from-stone-900 via-red-950 to-zinc-950', desc: 'Dev duvarların ardında hayatta kalmaya çalışan insanlığın özgürlük mücadelesi.' },
       { id: 'an3', title: 'Spirited Away (Ruhların Kaçışı)', wikiTitle: 'Spirited Away', category: 'anime', tag: 'Studio Ghibli', year: '2001', gradient: 'from-emerald-950 via-teal-900 to-rose-950', desc: 'Ruhlar dünyasına sürüklenen küçük Chihiro\'nun ailesini kurtarmak için verdiği büyülü yolculuk.' },
       { id: 'an4', title: 'Demon Slayer', wikiTitle: 'Demon Slayer: Kimetsu no Yaiba', category: 'anime', tag: 'Fantastik Anime', year: '2019', gradient: 'from-rose-950 via-zinc-900 to-emerald-950', desc: 'Ailesini kaybeden Tanjiro\'nun kız kardeşini kurtarmak için iblis avcısına dönüşme hikayesi.' },
-      { id: 'an5', title: 'Howl\'s Moving Castle', wikiTitle: 'Howl's Moving Castle (film)', category: 'anime', tag: 'Studio Ghibli', year: '2004', gradient: 'from-indigo-950 via-sky-900 to-amber-900', desc: 'Lanetlenen genç bir kızın yürüyen büyülü şatoda büyücü Howl ile başlayan romantik macerası.' },
+      { id: 'an5', title: 'Howl\'s Moving Castle', wikiTitle: 'Howl\'s Moving Castle (film)', category: 'anime', tag: 'Studio Ghibli', year: '2004', gradient: 'from-indigo-950 via-sky-900 to-amber-900', desc: 'Lanetlenen genç bir kızın yürüyen büyülü şatoda büyücü Howl ile başlayan romantik macerası.' },
       { id: 'an6', title: 'Violet Evergarden', wikiTitle: 'Violet Evergarden', category: 'anime', tag: 'Dram Anime', year: '2018', gradient: 'from-violet-950 via-indigo-950 to-zinc-900', desc: 'Savaş sonrası insanların duygularını mektuplara döken genç bir kızın "Seni seviyorum"un anlamını arayışı.' },
       { id: 'an7', title: 'Suzume', wikiTitle: 'Suzume', category: 'anime', tag: 'Anime Film', year: '2022', gradient: 'from-blue-950 via-cyan-950 to-rose-950', desc: 'Japonya genelinde felaketlere yol açan gizemli kapıları kapatmak için yola çıkan Suzume\'nin hikayesi.' },
       { id: 'an8', title: 'Death Note', wikiTitle: 'Death Note', category: 'anime', tag: 'Gerilim Anime', year: '2006', gradient: 'from-zinc-950 via-red-950 to-black', desc: 'İsmi yazılan kişinin hayatını sona erdiren defteri bulan dahi öğrenci ile dedektif L\'nin zeka savaşı.' },
@@ -1643,7 +1643,7 @@
       if (song && song.title) {
         const q = encodeURIComponent(`${song.title} ${song.artist || ''}`.trim());
         window.open(`https://open.spotify.com/search/${q}`, '_blank', 'noopener');
-        showToast('Şarkı Spotify'da aratılıyor...', 'info');
+        showToast('Şarkı Spotify\'da aratılıyor...', 'info');
         return;
       }
       showToast('Önce Spotify bağla veya şarkı seç.', 'info');
