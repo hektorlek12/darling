@@ -97,19 +97,17 @@ jobs:
           for p in perms:
               if p not in s:
                   s = s.replace("<application", p + "\n    <application", 1)
-          widget_xml = """
-        <receiver android:name=".DarlingWidgetProvider" android:exported="true">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.darling.app.ACTION_NUDGE" />
-            </intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/darling_widget_info" />
-        </receiver>
-        <activity
-            android:name=".DarlingQuickPopupActivity"
-            android:exported="false"
-            android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar" />
-          """
+          widget_xml = (
+              '<receiver android:name=".DarlingWidgetProvider" android:exported="true">\n'
+              '    <intent-filter>\n'
+              '        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />\n'
+              '        <action android:name="com.darling.app.ACTION_NUDGE" />\n'
+              '    </intent-filter>\n'
+              '    <meta-data android:name="android.appwidget.provider" android:resource="@xml/darling_widget_info" />\n'
+              '</receiver>\n'
+              '<activity android:name=".DarlingQuickPopupActivity" android:exported="false" '
+              'android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar" />'
+          )
           if "DarlingWidgetProvider" not in s:
               s = s.replace("</application>", widget_xml + "\n    </application>", 1)
           open(mp, "w", encoding="utf-8").write(s)
