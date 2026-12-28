@@ -671,11 +671,17 @@
               <div>
                 <label class="block text-xs text-zinc-400 mb-1.5">Öneri Bölgesi</label>
                 <select id="settings-scope" class="input-dark w-full px-3.5 py-2.5 text-sm">
-                  <option value="district">1. Sadece İlçe Sınırları</option>
-                  <option value="city">2. İl Sınırları İçinde</option>
-                  <option value="nearby">3. Yakın İller Dahil</option>
-                  <option value="marmara">4. Marmara Bölgesi</option>
-                  <option value="turkey">5. Türkiye Geneli</option>
+                  <option value="district">Sadece İlçe Sınırları</option>
+                  <option value="city">İl Sınırları İçinde</option>
+                  <option value="nearby">Yakın İller Dahil</option>
+                  <option value="marmara">Marmara Bölgesi</option>
+                  <option value="ege">Ege Bölgesi</option>
+                  <option value="akdeniz">Akdeniz Bölgesi</option>
+                  <option value="icanadolu">İç Anadolu Bölgesi</option>
+                  <option value="karadeniz">Karadeniz Bölgesi</option>
+                  <option value="doguanadolu">Doğu Anadolu Bölgesi</option>
+                  <option value="guneydoguanadolu">Güneydoğu Anadolu Bölgesi</option>
+                  <option value="turkey">Türkiye Geneli</option>
                 </select>
               </div>
             </div>
@@ -1138,8 +1144,24 @@
       district: 'İlçe sınırları',
       city: 'İl sınırları',
       nearby: 'Yakın iller',
-      marmara: 'Marmara bölgesi',
+      marmara: 'Marmara Bölgesi',
+      ege: 'Ege Bölgesi',
+      akdeniz: 'Akdeniz Bölgesi',
+      icanadolu: 'İç Anadolu Bölgesi',
+      karadeniz: 'Karadeniz Bölgesi',
+      doguanadolu: 'Doğu Anadolu Bölgesi',
+      guneydoguanadolu: 'Güneydoğu Anadolu Bölgesi',
       turkey: 'Türkiye geneli'
+    };
+
+    const TR_GEO_REGIONS = {
+      marmara: ['İstanbul', 'Edirne', 'Kırklareli', 'Tekirdağ', 'Çanakkale', 'Kocaeli', 'Yalova', 'Sakarya', 'Bilecik', 'Bursa', 'Balıkesir'],
+      ege: ['İzmir', 'Manisa', 'Aydın', 'Denizli', 'Muğla', 'Afyonkarahisar', 'Kütahya', 'Uşak'],
+      akdeniz: ['Antalya', 'Isparta', 'Burdur', 'Mersin', 'Adana', 'Hatay', 'Osmaniye', 'Kahramanmaraş'],
+      icanadolu: ['Ankara', 'Konya', 'Kayseri', 'Eskişehir', 'Sivas', 'Kırıkkale', 'Aksaray', 'Karaman', 'Kırşehir', 'Niğde', 'Nevşehir', 'Yozgat', 'Çankırı'],
+      karadeniz: ['Bolu', 'Düzce', 'Zonguldak', 'Bartın', 'Karabük', 'Kastamonu', 'Sinop', 'Samsun', 'Amasya', 'Tokat', 'Çorum', 'Ordu', 'Giresun', 'Trabzon', 'Gümüşhane', 'Bayburt', 'Rize', 'Artvin'],
+      doguanadolu: ['Erzurum', 'Erzincan', 'Kars', 'Ardahan', 'Iğdır', 'Ağrı', 'Van', 'Muş', 'Bitlis', 'Hakkari', 'Malatya', 'Elazığ', 'Bingöl', 'Tunceli'],
+      guneydoguanadolu: ['Gaziantep', 'Şanlıurfa', 'Diyarbakır', 'Mardin', 'Adıyaman', 'Batman', 'Siirt', 'Şırnak', 'Kilis']
     };
 
     // ===========================
@@ -1187,7 +1209,15 @@
       { id: 'v13', title: 'Bolu Abant Gölü Turu', city: 'Bolu', district: 'Merkez', tag: 'Tatil', desc: 'Orman ve göl etrafında tam günlük doğa kaçamağı.' },
       { id: 'v14', title: 'Eskişehir Odunpazarı & Porsuk', city: 'Eskişehir', district: 'Odunpazarı', tag: 'Gezi', desc: 'Renkli evler arasında kahve ve gondol turu.' },
       { id: 'v15', title: 'İzmir Alaçatı Sokakları', city: 'İzmir', district: 'Alaçatı', tag: 'Tatil', desc: 'Taş sokaklarda kahve ve akşam yemeği keyfi.' },
-      { id: 'v16', title: 'Antalya Kaş Gün Batımı', city: 'Antalya', district: 'Kaş', tag: 'Tatil', desc: 'Deniz manzaralı terasta müzik ve akşam yemeği.' }
+      { id: 'v16', title: 'Antalya Kaş Gün Batımı', city: 'Antalya', district: 'Kaş', tag: 'Tatil', desc: 'Deniz manzaralı terasta müzik ve akşam yemeği.' },
+      { id: 'v17', title: 'Kapadokya Balon & Gün Doğumu', city: 'Nevşehir', district: 'Göreme', tag: 'Tatil', desc: 'Peri bacalarına karşı sıcak kahve ve gün doğumu manzarası.' },
+      { id: 'v18', title: 'Ankara Tunalı & Kuğulu Park', city: 'Ankara', district: 'Çankaya', tag: 'Kafe', desc: 'Kuğulu Park yürüyüşü sonrası Tunalı sokaklarında kahve.' },
+      { id: 'v19', title: 'Trabzon Uzungöl & Çay Molası', city: 'Trabzon', district: 'Çaykara', tag: 'Doğa & Yemek', desc: 'Sisli dağlar ve göl kenarında kuymak ve sıcak çay keyfi.' },
+      { id: 'v20', title: 'Rize Ayder Yaylası Kaçamağı', city: 'Rize', district: 'Çamlıhemşin', tag: 'Tatil', desc: 'Yeşillikler içinde doğa yürüyüşü ve yöresel kahvaltı.' },
+      { id: 'v21', title: 'Van Gölü Kahvaltı & Edremit', city: 'Van', district: 'Edremit', tag: 'Kahvaltı', desc: 'Göl manzarası eşliğinde meşhur Van kahvaltısı.' },
+      { id: 'v22', title: 'Erzurum Palandöken & Çağ Kebap', city: 'Erzurum', district: 'Palandöken', tag: 'Restoran', desc: 'Dağ havasında akşam yemeği ve sıcak salep molası.' },
+      { id: 'v23', title: 'Gaziantep Bakırcılar & Baklava', city: 'Gaziantep', district: 'Şahinbey', tag: 'Tatlı & Kafe', desc: 'Tarihi çarşı gezisi, menengiç kahvesi ve taze baklava.' },
+      { id: 'v24', title: 'Mardin Taş Konak Gün Batımı', city: 'Mardin', district: 'Artuklu', tag: 'Buluşma', desc: 'Mezopotamya ovasına bakan terasta akşam kahvesi.' }
     ];
 
     const LOVE_NOTES_POOL = [
@@ -1690,8 +1720,28 @@
       );
     }
 
-    function requestNotificationPermission() {
-      if (!('Notification' in window)) { showToast('Bu cihazda tarayıcı bildirimi desteklenmiyor (APK içinde FCM kullanılır).'); return; }
+    async function requestNotificationPermission() {
+      const pushPlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.PushNotifications;
+      if (isNativeCapacitorApp() && pushPlugin) {
+        try {
+          const perm = await pushPlugin.requestPermissions();
+          if (perm && perm.receive === 'granted') {
+            if (typeof pushPlugin.register === 'function') {
+              try { await pushPlugin.register(); } catch (e) {}
+            }
+            showToast('Bildirim izni verildi!', 'success');
+          } else {
+            showToast('Bildirim izni reddedildi. Telefon Ayarları → Darling → Bildirimler bölümünden açabilirsin.', 'error');
+          }
+        } catch (err) {
+          showToast('Bildirim izni alınamadı: ' + (err?.message || 'Hata'), 'error');
+        }
+        return;
+      }
+      if (!('Notification' in window)) {
+        showToast('Tarayıcı bildirimi desteklenmiyor. Ayarlardan APK içindeki bildirim iznini kullanabilirsin.', 'info');
+        return;
+      }
       Notification.requestPermission().then(res => showToast(res === 'granted' ? 'Bildirim izni verildi!' : 'Bildirim izni verilmedi.', res === 'granted' ? 'success' : 'error'));
     }
 
@@ -1792,29 +1842,42 @@
     async function discoverNearbyPlaces() {
       initMap();
       const center = state.myLiveCoords || (TR_REGIONS[state.city] ? { lat: TR_REGIONS[state.city].coords[0], lng: TR_REGIONS[state.city].coords[1] } : { lat: 40.7806, lng: 30.4033 });
-      showToast(`${state.city} çevresindeki kafe ve restoranlar aranıyor...`);
-      const q = `[out:json][timeout:10];(node["amenity"~"cafe|restaurant"](around:4000,${center.lat},${center.lng}););out 40;`;
+      showToast(`${state.city} çevresindeki tüm kafe, tatlıcı ve restoranlar taranıyor...`);
+      const q = `[out:json][timeout:25];(nwr["amenity"~"cafe|restaurant|fast_food|ice_cream|food_court|pub|bar"](around:10000,${center.lat},${center.lng});nwr["shop"~"bakery|coffee|confectionery|pastry"](around:10000,${center.lat},${center.lng}););out center 500;`;
       try {
         const res = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: q });
         if (!res.ok) throw new Error('overpass');
         const data = await res.json();
         nearbyMarkers.forEach(m => mapInstance.removeLayer(m));
         nearbyMarkers = [];
+        const seen = new Set();
         let added = 0;
         (data.elements || []).forEach(el => {
           const name = el.tags?.name; if (!name) return;
-          const cat = el.tags?.amenity === 'cafe' ? 'Kafe' : 'Yemek';
+          const lat = el.lat ?? el.center?.lat;
+          const lon = el.lon ?? el.center?.lon;
+          if (typeof lat !== 'number' || typeof lon !== 'number') return;
+          const key = name.toLowerCase() + ':' + lat.toFixed(4) + ':' + lon.toFixed(4);
+          if (seen.has(key)) return;
+          seen.add(key);
+          const amenity = el.tags?.amenity || '';
+          const shop = el.tags?.shop || '';
+          const isCafe = amenity === 'cafe' || shop === 'coffee';
+          const isDessert = amenity === 'ice_cream' || ['bakery','confectionery','pastry'].includes(shop);
+          const cat = isCafe ? 'Kafe' : isDessert ? 'Tatlı & Fırın' : 'Yemek';
+          const color = isCafe ? '#38bdf8' : isDessert ? '#fbbf24' : '#34d399';
+          const safeName = name.replace(/'/g, '').replace(/"/g, '&quot;');
           const icon = L.divIcon({
-            html: `<div style="width:12px;height:12px;border-radius:9999px;background:#38bdf8;border:2px solid #fff;"></div>`,
-            iconSize: [12, 12], iconAnchor: [6, 6], className: ''
+            html: `<div style="width:11px;height:11px;border-radius:9999px;background:${color};border:1.5px solid #fff;"></div>`,
+            iconSize: [11, 11], iconAnchor: [5.5, 5.5], className: ''
           });
-          const mk = L.marker([el.lat, el.lon], { icon }).addTo(mapInstance);
-          mk.bindPopup(`<div style="min-width:150px;"><div style="font-size:10px;color:#38bdf8;font-weight:600;">${cat} • KEŞİF</div><div style="font-size:13px;font-weight:600;margin:2px 0;">${name}</div><button onclick="quickSaveDiscovery('${name.replace(/'/g,"")}', '${cat}', ${el.lat}, ${el.lon})" style="margin-top:6px;width:100%;padding:5px;border-radius:6px;background:#fafafa;color:#09090b;font-size:11px;font-weight:600;cursor:pointer;">Anı Olarak Kaydet</button></div>`);
+          const mk = L.marker([lat, lon], { icon }).addTo(mapInstance);
+          mk.bindPopup(`<div style="min-width:155px;"><div style="font-size:10px;color:${color};font-weight:600;">${cat} • KEŞİF</div><div style="font-size:13px;font-weight:600;margin:2px 0;">${safeName}</div><button onclick="quickSaveDiscovery('${safeName}', '${cat}', ${lat}, ${lon})" style="margin-top:6px;width:100%;padding:5px;border-radius:6px;background:#fafafa;color:#09090b;font-size:11px;font-weight:600;cursor:pointer;">Anı Olarak Kaydet</button></div>`);
           nearbyMarkers.push(mk);
           added++;
         });
-        mapInstance.setView([center.lat, center.lng], 13);
-        showToast(added > 0 ? `${added} gerçek kafe ve restoran haritaya eklendi!` : 'Yakında isimlendirilmiş mekan bulunamadı.', added > 0 ? 'success' : 'info');
+        mapInstance.setView([center.lat, center.lng], 12);
+        showToast(added > 0 ? `${added} kafe, tatlıcı ve restoran haritaya eklendi!` : 'Yakında isimlendirilmiş mekan bulunamadı.', added > 0 ? 'success' : 'info');
       } catch (e) {
         showToast('Canlı mekan araması şu an erişilemiyor.', 'error');
       }
@@ -1948,7 +2011,7 @@
         if (scope === 'district') return v.city === city && v.district === dist;
         if (scope === 'city') return v.city === city;
         if (scope === 'nearby') return v.city === city || nearby.includes(v.city);
-        if (scope === 'marmara') return ['Sakarya','İstanbul','Kocaeli','Bursa','Yalova','Tekirdağ','Balıkesir'].includes(v.city);
+        if (TR_GEO_REGIONS[scope]) return TR_GEO_REGIONS[scope].includes(v.city);
         return true;
       });
     }
@@ -1978,6 +2041,60 @@
       renderSwipeDeck(); renderMatches();
     }
 
+    const POSTER_CACHE_KEY = 'darling_media_posters_v1';
+    let posterCache = {};
+    try { posterCache = JSON.parse(localStorage.getItem(POSTER_CACHE_KEY) || '{}') || {}; } catch (e) {}
+
+    function savePosterCache() {
+      try { localStorage.setItem(POSTER_CACHE_KEY, JSON.stringify(posterCache)); } catch (e) {}
+    }
+
+    function cleanMediaQuery(title) {
+      return String(title || '').replace(/\s*\([^)]*\)\s*/g, ' ').trim();
+    }
+
+    async function fetchMediaPosterUrl(item) {
+      if (!item || !item.id || item.category === 'food') return null;
+      if (posterCache[item.id]) return posterCache[item.id];
+      const q = cleanMediaQuery(item.title);
+      try {
+        if (item.category === 'anime') {
+          const r = await fetch(`https://api.jikan.moe/v4/anime?q=${encodeURIComponent(q)}&limit=1`);
+          if (r.ok) {
+            const d = await r.json();
+            const img = d && d.data && d.data[0] && d.data[0].images && (d.data[0].images.jpg?.large_image_url || d.data[0].images.jpg?.image_url);
+            if (img) { posterCache[item.id] = img; savePosterCache(); return img; }
+          }
+        } else {
+          const isSeries = /dizi|sitcom|seri/i.test(item.tag || '');
+          if (isSeries) {
+            const r = await fetch(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(q)}`);
+            if (r.ok) {
+              const d = await r.json();
+              const img = d && d[0] && d[0].show && d[0].show.image && (d[0].show.image.original || d[0].show.image.medium);
+              if (img) { posterCache[item.id] = img; savePosterCache(); return img; }
+            }
+          }
+          const r2 = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=movie&limit=1`);
+          if (r2.ok) {
+            const d2 = await r2.json();
+            const art = d2 && d2.results && d2.results[0] && d2.results[0].artworkUrl100;
+            if (art) {
+              const hi = art.replace('100x100bb', '600x600bb');
+              posterCache[item.id] = hi; savePosterCache(); return hi;
+            }
+          }
+          const r3 = await fetch(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(q)}`);
+          if (r3.ok) {
+            const d3 = await r3.json();
+            const img3 = d3 && d3[0] && d3[0].show && d3[0].show.image && (d3[0].show.image.original || d3[0].show.image.medium);
+            if (img3) { posterCache[item.id] = img3; savePosterCache(); return img3; }
+          }
+        }
+      } catch (e) {}
+      return null;
+    }
+
     function renderSwipeDeck() {
       const box = document.getElementById('swipe-deck-container');
       if (currentDeck.length < 2) reshuffleInfiniteDeck(); // TRUE INFINITE DECK!
@@ -1986,27 +2103,42 @@
 
       box.innerHTML = vis.map((item, idx) => {
         const isTop = idx === vis.length - 1;
+        const cachedImg = item.image || posterCache[item.id] || '';
         return `
           <div ${isTop ? 'id="top-swipe-card"' : ''} class="swipe-card absolute inset-0 rounded-2xl border border-zinc-800 overflow-hidden flex flex-col justify-between bg-[#111113] shadow-2xl ${isTop ? 'cursor-grab z-10' : 'scale-[0.96] translate-y-2 opacity-60 z-0'}">
-            <div class="h-44 w-full bg-gradient-to-br ${item.gradient || 'from-zinc-800 to-black'} p-5 flex flex-col justify-between relative">
-              <div class="flex items-center justify-between">
-                <span class="px-2.5 py-1 rounded-full bg-black/50 backdrop-blur text-[10px] font-semibold uppercase tracking-wider text-white border border-white/10">${catLabel(item.category)}</span>
-                <span class="text-[11px] font-medium text-white/80 bg-black/40 px-2 py-0.5 rounded">${item.year || ''}</span>
+            <div class="h-56 w-full bg-gradient-to-br ${item.gradient || 'from-zinc-800 to-black'} p-5 flex flex-col justify-between relative overflow-hidden">
+              <img data-poster-id="${item.id}" src="${cachedImg}" alt="${item.title}" class="absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-300 ${cachedImg ? 'opacity-100' : 'opacity-0'}" onerror="this.classList.add('opacity-0')" onload="if(this.getAttribute('src')) this.classList.remove('opacity-0')" />
+              <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/40 pointer-events-none"></div>
+              <div class="flex items-center justify-between relative z-10">
+                <span class="px-2.5 py-1 rounded-full bg-black/55 backdrop-blur text-[10px] font-semibold uppercase tracking-wider text-white border border-white/10">${catLabel(item.category)}</span>
+                <span class="text-[11px] font-medium text-white/90 bg-black/45 px-2 py-0.5 rounded">${item.year || ''}</span>
               </div>
-              <div class="text-2xl font-bold tracking-tight text-white drop-shadow">${item.title}</div>
+              <div class="text-2xl font-bold tracking-tight text-white drop-shadow relative z-10">${item.title}</div>
             </div>
-            <div class="p-5 flex-1 flex flex-col justify-between">
+            <div class="p-4 flex-1 flex flex-col justify-between">
               <div>
-                <div class="text-xs text-rose-400 font-medium mb-1.5">${item.tag}${item.district ? ' • ' + item.district : ''}</div>
-                <p class="text-sm text-zinc-300 leading-relaxed">${item.desc}</p>
+                <div class="text-xs text-rose-400 font-medium mb-1">${item.tag}${item.district ? ' • ' + item.district : ''}</div>
+                <p class="text-sm text-zinc-300 leading-relaxed line-clamp-3">${item.desc}</p>
               </div>
-              <div class="flex items-center justify-between text-[11px] text-zinc-500 pt-3 border-t border-zinc-800/80">
+              <div class="flex items-center justify-between text-[11px] text-zinc-500 pt-2.5 border-t border-zinc-800/80">
                 <span>← Geç</span><span>Beğen →</span>
               </div>
             </div>
           </div>`;
       }).join('');
       const top = document.getElementById('top-swipe-card'); if (top) bindCardDrag(top);
+
+      // Hydrate real posters for visible cards & preload next card in background
+      currentDeck.slice(0, 3).forEach(item => {
+        if (!item || item.category === 'food' || item.image || posterCache[item.id]) return;
+        fetchMediaPosterUrl(item).then(url => {
+          if (!url) return;
+          const imgEl = box.querySelector(`img[data-poster-id="${item.id}"]`);
+          if (imgEl && imgEl.getAttribute('src') !== url) {
+            imgEl.setAttribute('src', url);
+          }
+        });
+      });
     }
 
     function bindCardDrag(card) {
