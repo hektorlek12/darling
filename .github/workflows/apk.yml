@@ -315,7 +315,9 @@ jobs:
           gp = "android/app/build.gradle"
           ks_abs = os.path.abspath("firebase/darling-debug.keystore")
           if not os.path.exists(ks_abs):
-              raise SystemExit("ERROR: firebase/darling-debug.keystore not found at " + ks_abs)
+              ks_abs = os.path.expanduser("~/.android/debug.keystore")
+          if not os.path.exists(ks_abs):
+              raise SystemExit("ERROR: No debug keystore found!")
           g = open(gp, "r", encoding="utf-8").read()
           if "darling-debug.keystore" not in g:
               block = (
