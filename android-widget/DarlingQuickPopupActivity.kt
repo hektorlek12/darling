@@ -33,6 +33,8 @@ class DarlingQuickPopupActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        @Suppress("DEPRECATION")
+        overridePendingTransition(0, 0)
 
         val mode = intent.getStringExtra(DarlingWidgetProvider.EXTRA_MODE) ?: "text"
         if (mode == "photo") {
@@ -40,13 +42,12 @@ class DarlingQuickPopupActivity : Activity() {
             return
         }
 
-        // Translucent wrapper anchored at bottom so the home screen stays visible behind
         val outer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
             setBackgroundColor(Color.parseColor("#66000000"))
             setPadding(24, 24, 24, 36)
-            setOnClickListener { finish() }
+            setOnClickListener { closePopup() }
         }
 
         val bg = GradientDrawable().apply {
@@ -96,7 +97,7 @@ class DarlingQuickPopupActivity : Activity() {
 
         val cancelBtn = Button(this).apply {
             text = "Kapat"
-            setOnClickListener { finish() }
+            setOnClickListener { closePopup() }
         }
 
         val sendBtn = Button(this).apply {
@@ -109,7 +110,7 @@ class DarlingQuickPopupActivity : Activity() {
                 }
                 DarlingWidgetProvider.sendNudgeToSupabase(this@DarlingQuickPopupActivity, txt, silentCheck.isChecked)
                 Toast.makeText(this@DarlingQuickPopupActivity, "Gönderildi!", Toast.LENGTH_SHORT).show()
-                finish()
+                closePopup()
             }
         }
 
@@ -124,6 +125,17 @@ class DarlingQuickPopupActivity : Activity() {
         setContentView(outer)
     }
 
+    private fun closePopup() {
+        finishAndRemoveTask()
+        @Suppress("DEPRECATION")
+        overridePendingTransition(0, 0)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        closePopup()
+    }
+
     private fun openPhotoPicker() {
         val pick = Intent(Intent.ACTION_GET_CONTENT).apply {
             type = "image/*"
@@ -132,6 +144,7 @@ class DarlingQuickPopupActivity : Activity() {
         startActivityForResult(Intent.createChooser(pick, "Fotoğraf seç"), REQ_PICK_PHOTO)
     }
 
+    @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQ_PICK_PHOTO) {
@@ -141,7 +154,7 @@ class DarlingQuickPopupActivity : Activity() {
                 Toast.makeText(this, "Fotoğraf yükleniyor...", Toast.LENGTH_SHORT).show()
                 uploadPhotoAndSend(uri, isSilent)
             }
-            finish()
+            closePopup()
         }
     }
 
@@ -161,15 +174,12 @@ class DarlingQuickPopupActivity : Activity() {
                 }
 
                 DataOutputStream(conn.outputStream).use { out ->
-                    // upload_preset
                     out.writeBytes("--$boundary\r\n")
                     out.writeBytes("Content-Disposition: form-data; name=\"upload_preset\"\r\n\r\n")
                     out.writeBytes("$CLOUDINARY_PRESET\r\n")
-                    // folder
                     out.writeBytes("--$boundary\r\n")
                     out.writeBytes("Content-Disposition: form-data; name=\"folder\"\r\n\r\n")
                     out.writeBytes("darling/widget\r\n")
-                    // file
                     out.writeBytes("--$boundary\r\n")
                     out.writeBytes("Content-Disposition: form-data; name=\"file\"; filename=\"widget.jpg\"\r\n")
                     out.writeBytes("Content-Type: image/jpeg\r\n\r\n")

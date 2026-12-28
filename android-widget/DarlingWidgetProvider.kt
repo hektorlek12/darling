@@ -24,6 +24,7 @@ class DarlingWidgetProvider : AppWidgetProvider() {
     companion object {
         const val ACTION_NUDGE = "com.darling.app.ACTION_NUDGE"
         const val ACTION_REFRESH = "com.darling.app.ACTION_REFRESH"
+        const val ACTION_NOOP = "com.darling.app.ACTION_NOOP"
         const val EXTRA_TEXT = "nudge_text"
         const val EXTRA_MODE = "popup_mode"
         const val SUPABASE_URL = "https://xyglsihadatdjdqjkxtm.supabase.co"
@@ -37,17 +38,18 @@ class DarlingWidgetProvider : AppWidgetProvider() {
             photoBitmap: Bitmap? = null,
             keepExistingPhoto: Boolean = true
         ) {
-            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val appCtx = context.applicationContext
+            val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             val savedLines = listOf(
                 lines.getOrNull(0) ?: prefs.getString("msg_1", "Hazır — mesaj gönderebilirsin") ?: "",
                 lines.getOrNull(1) ?: prefs.getString("msg_2", "") ?: "",
                 lines.getOrNull(2) ?: prefs.getString("msg_3", "") ?: ""
             )
 
-            val mgr = AppWidgetManager.getInstance(context)
-            val ids = mgr.getAppWidgetIds(ComponentName(context, DarlingWidgetProvider::class.java))
+            val mgr = AppWidgetManager.getInstance(appCtx)
+            val ids = mgr.getAppWidgetIds(ComponentName(appCtx, DarlingWidgetProvider::class.java))
             for (id in ids) {
-                val views = buildViews(context, statusText, savedLines, photoBitmap, keepExistingPhoto)
+                val views = buildViews(appCtx, statusText, savedLines, photoBitmap, keepExistingPhoto)
                 mgr.updateAppWidget(id, views)
             }
         }
@@ -75,7 +77,13 @@ class DarlingWidgetProvider : AppWidgetProvider() {
                 views.setViewVisibility(R.id.widget_photo_preview, View.GONE)
             }
 
-            // Background broadcast actions (NEVER open the main app)
+            // Consume root clicks with a no-op broadcast so tapping empty area NEVER opens MainActivity
+            views.setOnClickPendingIntent(
+                R.id.widget_root,
+                createBroadcastPi(context, 100, ACTION_NOOP, null)
+            )
+
+            // Direct background broadcast actions (NEVER open the main app)
             views.setOnClickPendingIntent(
                 R.id.btn_nudge_love,
                 createBroadcastPi(context, 101, ACTION_NUDGE, "Seni düşünüyorum")
@@ -89,7 +97,7 @@ class DarlingWidgetProvider : AppWidgetProvider() {
                 createBroadcastPi(context, 103, ACTION_REFRESH, null)
             )
 
-            // Isolated transparent overlay popup (separate taskAffinity, never opens MainActivity)
+            // Isolated transparent overlay popup (separate taskAffinity, NEVER opens MainActivity)
             views.setOnClickPendingIntent(
                 R.id.btn_quick_note,
                 createPopupPi(context, 201, "text")
@@ -103,6 +111,7 @@ class DarlingWidgetProvider : AppWidgetProvider() {
 
         private fun createBroadcastPi(context: Context, reqCode: Int, actionName: String, text: String?): PendingIntent {
             val intent = Intent(context, DarlingWidgetProvider::class.java).apply {
+                setPackage(context.packageName)
                 action = actionName
                 if (text != null) putExtra(EXTRA_TEXT, text)
             }
@@ -114,9 +123,10 @@ class DarlingWidgetProvider : AppWidgetProvider() {
 
         private fun createPopupPi(context: Context, reqCode: Int, mode: String): PendingIntent {
             val intent = Intent(context, DarlingQuickPopupActivity::class.java).apply {
+                setPackage(context.packageName)
+                action = "com.darling.app.ACTION_POPUP_$mode"
                 putExtra(EXTRA_MODE, mode)
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                    Intent.FLAG_ACTIVITY_MULTIPLE_TASK or
                     Intent.FLAG_ACTIVITY_NO_ANIMATION or
                     Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
             }
@@ -139,10 +149,17 @@ class DarlingWidgetProvider : AppWidgetProvider() {
             return lines
         }
 
-        fun sendNudgeToSupabase(context: Context, text: String, silent: Boolean = false, imageUrl: String? = null) {
+        fun sendNudgeToSupabase(
+            context: Context,
+            text: String,
+            silent: Boolean = false,
+            imageUrl: String? = null,
+            onDone: (() -> Unit)? = null
+        ) {
+            val appCtx = context.applicationContext
             val displayText = if (!imageUrl.isNullOrBlank()) "📷 $text" else text
-            val localLines = pushLocalLine(context, "Ben: $displayText")
-            updateWidgetUi(context, "Gönderiliyor...", localLines)
+            val localLines = pushLocalLine(appCtx, "Ben: $displayText")
+            updateWidgetUi(appCtx, "Gönderiliyor...", localLines)
 
             Thread {
                 try {
@@ -168,72 +185,87 @@ class DarlingWidgetProvider : AppWidgetProvider() {
                         put("text", payloadText)
                     }
                     OutputStreamWriter(conn.outputStream).use { it.write(obj.toString()) }
-                    conn.responseCode
+                    val code = conn.responseCode
                     conn.disconnect()
-                    fetchLatestFromSupabase(context, if (silent) "Sessiz ✓" else "Gönderildi ✓")
+                    if (code in 200..299) {
+                        fetchLatestFromSupabaseSync(appCtx, if (silent) "Sessiz ✓" else "Gönderildi ✓")
+                    } else {
+                        updateWidgetUi(appCtx, "Hata ($code)", localLines)
+                    }
                 } catch (_: Exception) {
-                    updateWidgetUi(context, "Kaydedildi", localLines)
+                    updateWidgetUi(appCtx, "Kaydedildi", localLines)
+                } finally {
+                    onDone?.invoke()
                 }
             }.start()
         }
 
-        fun fetchLatestFromSupabase(context: Context, badgeAfter: String = "Güncel") {
+        fun fetchLatestFromSupabase(context: Context, badgeAfter: String = "Güncel", onDone: (() -> Unit)? = null) {
+            val appCtx = context.applicationContext
             Thread {
                 try {
-                    val url = URL("$SUPABASE_URL/rest/v1/nudges?select=sender_name,text,type,created_at&order=created_at.desc&limit=4")
-                    val conn = (url.openConnection() as HttpURLConnection).apply {
-                        requestMethod = "GET"
-                        setRequestProperty("apikey", SUPABASE_KEY)
-                        setRequestProperty("Authorization", "Bearer $SUPABASE_KEY")
-                        connectTimeout = 8000
-                        readTimeout = 8000
-                    }
-                    val code = conn.responseCode
-                    if (code !in 200..299) {
-                        conn.disconnect()
-                        updateWidgetUi(context, "Bağlantı yok", emptyList())
-                        return@Thread
-                    }
-                    val body = BufferedReader(InputStreamReader(conn.inputStream)).use { it.readText() }
-                    conn.disconnect()
-
-                    val arr = JSONArray(body)
-                    val lines = mutableListOf<String>()
-                    var latestPhotoUrl: String? = null
-
-                    for (i in 0 until arr.length()) {
-                        val item = arr.optJSONObject(i) ?: continue
-                        val sender = item.optString("sender_name", "Partner").take(14)
-                        val rawText = item.optString("text", "")
-                        val type = item.optString("type", "text")
-
-                        if (rawText.startsWith("[FOTO] ") || (type == "photo" && rawText.startsWith("http"))) {
-                            val cleanUrl = rawText.removePrefix("[FOTO] ").trim()
-                            if (latestPhotoUrl == null && cleanUrl.startsWith("http")) {
-                                latestPhotoUrl = cleanUrl
-                            }
-                            if (lines.size < 3) lines.add("$sender: 📷 Fotoğraf")
-                        } else if (rawText.isNotBlank() && lines.size < 3) {
-                            lines.add("$sender: $rawText")
-                        }
-                    }
-
-                    val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                    val l0 = lines.getOrElse(0) { "Henüz mesaj yok" }
-                    val l1 = lines.getOrElse(1) { "" }
-                    val l2 = lines.getOrElse(2) { "" }
-                    prefs.edit()
-                        .putString("msg_1", l0)
-                        .putString("msg_2", l1)
-                        .putString("msg_3", l2)
-                        .apply()
-
-                    val bmp = latestPhotoUrl?.let { downloadScaledBitmap(it, 180) }
-                    updateWidgetUi(context, badgeAfter, listOf(l0, l1, l2), bmp, keepExistingPhoto = (bmp != null))
-                } catch (_: Exception) {
-                    updateWidgetUi(context, "Çevrimdışı", emptyList())
+                    fetchLatestFromSupabaseSync(appCtx, badgeAfter)
+                } finally {
+                    onDone?.invoke()
                 }
             }.start()
+        }
+
+        private fun fetchLatestFromSupabaseSync(appCtx: Context, badgeAfter: String) {
+            try {
+                val url = URL("$SUPABASE_URL/rest/v1/nudges?select=sender_name,text,type,created_at&order=created_at.desc&limit=4")
+                val conn = (url.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    setRequestProperty("apikey", SUPABASE_KEY)
+                    setRequestProperty("Authorization", "Bearer $SUPABASE_KEY")
+                    connectTimeout = 8000
+                    readTimeout = 8000
+                }
+                val code = conn.responseCode
+                if (code !in 200..299) {
+                    conn.disconnect()
+                    updateWidgetUi(appCtx, "Bağlantı yok", emptyList())
+                    return
+                }
+                val body = BufferedReader(InputStreamReader(conn.inputStream)).use { it.readText() }
+                conn.disconnect()
+
+                val arr = JSONArray(body)
+                val lines = mutableListOf<String>()
+                var latestPhotoUrl: String? = null
+
+                for (i in 0 until arr.length()) {
+                    val item = arr.optJSONObject(i) ?: continue
+                    val sender = item.optString("sender_name", "Partner").take(14)
+                    val rawText = item.optString("text", "")
+                    val type = item.optString("type", "text")
+
+                    if (rawText.startsWith("[FOTO] ") || (type == "photo" && rawText.startsWith("http"))) {
+                        val cleanUrl = rawText.removePrefix("[FOTO] ").trim()
+                        if (latestPhotoUrl == null && cleanUrl.startsWith("http")) {
+                            latestPhotoUrl = cleanUrl
+                        }
+                        if (lines.size < 3) lines.add("$sender: 📷 Fotoğraf")
+                    } else if (rawText.isNotBlank() && lines.size < 3) {
+                        lines.add("$sender: $rawText")
+                    }
+                }
+
+                val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                val l0 = lines.getOrElse(0) { "Henüz mesaj yok" }
+                val l1 = lines.getOrElse(1) { "" }
+                val l2 = lines.getOrElse(2) { "" }
+                prefs.edit()
+                    .putString("msg_1", l0)
+                    .putString("msg_2", l1)
+                    .putString("msg_3", l2)
+                    .apply()
+
+                val bmp = latestPhotoUrl?.let { downloadScaledBitmap(it, 180) }
+                updateWidgetUi(appCtx, badgeAfter, listOf(l0, l1, l2), bmp, keepExistingPhoto = (bmp != null))
+            } catch (_: Exception) {
+                updateWidgetUi(appCtx, "Çevrimdışı", emptyList())
+            }
         }
 
         private fun downloadScaledBitmap(imageUrl: String, maxSize: Int): Bitmap? {
@@ -263,20 +295,26 @@ class DarlingWidgetProvider : AppWidgetProvider() {
         for (id in ids) {
             mgr.updateAppWidget(id, buildViews(context, "Hazır", lines, null, false))
         }
-        fetchLatestFromSupabase(context, "Güncel")
+        val pendingResult = goAsync()
+        fetchLatestFromSupabase(context, "Güncel") { pendingResult.finish() }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         when (intent.action) {
+            ACTION_NOOP -> {
+                // Intentionally ignore empty-space widget taps so the app never opens
+            }
             ACTION_NUDGE -> {
                 val text = intent.getStringExtra(EXTRA_TEXT) ?: "Seni düşünüyorum"
-                Toast.makeText(context, "Gönderildi: $text", Toast.LENGTH_SHORT).show()
-                sendNudgeToSupabase(context, text, false)
+                Toast.makeText(context, "Gönderiliyor: $text", Toast.LENGTH_SHORT).show()
+                val pendingResult = goAsync()
+                sendNudgeToSupabase(context, text, false) { pendingResult.finish() }
             }
             ACTION_REFRESH -> {
                 updateWidgetUi(context, "Yenileniyor...", emptyList())
-                fetchLatestFromSupabase(context, "Güncel")
+                val pendingResult = goAsync()
+                fetchLatestFromSupabase(context, "Güncel") { pendingResult.finish() }
             }
         }
     }
