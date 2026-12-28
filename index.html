@@ -1052,7 +1052,7 @@
           headers: {
             'Content-Type': 'application/json',
             'apikey': SUPABASE_PUBLISHABLE_KEY,
-            'Authorization': `Bearer ${SUPABASE_PUBLISHABLE_KEY}`
+            ...(SUPABASE_PUBLISHABLE_KEY.startsWith('sb_publishable_') ? {} : { 'Authorization': `Bearer ${SUPABASE_PUBLISHABLE_KEY}` })
           },
           body: JSON.stringify({
             couple_key: 'default',
@@ -1852,7 +1852,7 @@
           headers: {
             'Content-Type': 'application/json',
             'apikey': SUPABASE_PUBLISHABLE_KEY,
-            'Authorization': `Bearer ${SUPABASE_PUBLISHABLE_KEY}`
+            ...(SUPABASE_PUBLISHABLE_KEY.startsWith('sb_publishable_') ? {} : { 'Authorization': `Bearer ${SUPABASE_PUBLISHABLE_KEY}` })
           },
           body: JSON.stringify(bodyObj)
         });
@@ -1866,7 +1866,7 @@
           {
             headers: {
               'apikey': SUPABASE_PUBLISHABLE_KEY,
-              'Authorization': `Bearer ${SUPABASE_PUBLISHABLE_KEY}`
+              ...(SUPABASE_PUBLISHABLE_KEY.startsWith('sb_publishable_') ? {} : { 'Authorization': `Bearer ${SUPABASE_PUBLISHABLE_KEY}` })
             }
           }
         );
