@@ -870,7 +870,7 @@
     // SPOTIFY WEB API (PKCE OAUTH)
     // ===========================
     const SPOTIFY_CLIENT_ID = '66267ced5dcd4a7a8c5d5dce87b431c8';
-    const SPOTIFY_SCOPES = 'user-read-currently-playing user-read-playback-state';
+    const SPOTIFY_SCOPES = 'user-read-currently-playing user-read-playback-state user-modify-playback-state';
     const SPOTIFY_NATIVE_REDIRECT = 'darling://spotify-callback';
     function isNativeCapacitorApp() {
       return !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
@@ -1023,6 +1023,102 @@
       return null;
     }
 
+    const DARLING_DEVICE_ID = (() => {
+      try {
+        let id = localStorage.getItem('darling_device_id');
+        if (!id) { id = 'dev_' + Math.random().toString(36).slice(2, 10); localStorage.setItem('darling_device_id', id); }
+        return id;
+      } catch (e) { return 'dev_' + Math.random().toString(36).slice(2, 10); }
+    })();
+    let lastBroadcastSpotifyUri = '';
+    let lastAutoPlayedSpotifyUri = '';
+
+    async function broadcastSpotifySync(song) {
+      if (!song || !song.trackUri) return;
+      try {
+        const me = (typeof currentUser === 'function' && currentUser()) || null;
+        const payload = {
+          deviceId: DARLING_DEVICE_ID,
+          uri: song.trackUri,
+          url: song.trackUrl || '',
+          title: song.title || '',
+          artist: song.artist || '',
+          progress_ms: Number(song.progressMs || 0),
+          is_playing: !!song.isPlaying,
+          sentAt: Date.now()
+        };
+        await fetch(`${SUPABASE_URL}/rest/v1/nudges`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': SUPABASE_PUBLISHABLE_KEY,
+            'Authorization': `Bearer ${SUPABASE_PUBLISHABLE_KEY}`
+          },
+          body: JSON.stringify({
+            couple_key: 'default',
+            sender_name: me ? me.name : 'Darling',
+            type: 'spotify_sync',
+            text: '[SPOTIFY_SYNC] ' + JSON.stringify(payload)
+          })
+        });
+      } catch (e) {}
+    }
+
+    async function playSpotifyTrackAt(uri, positionMs = 0, title = '') {
+      let token = null;
+      try { token = localStorage.getItem('darling_spotify_token'); } catch (e) {}
+      if (!token || !uri) return false;
+      try {
+        const doPlay = async (tok) => fetch('https://api.spotify.com/v1/me/player/play', {
+          method: 'PUT',
+          headers: { 'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ uris: [uri], position_ms: Math.max(0, Math.floor(positionMs || 0)) })
+        });
+        let resp = await doPlay(token);
+        if (resp.status === 401) {
+          token = await refreshSpotifyToken();
+          if (!token) return false;
+          resp = await doPlay(token);
+        }
+        if (resp.ok || resp.status === 204) {
+          lastAutoPlayedSpotifyUri = uri;
+          if (title) showToast(`Otomatik çalıyor: ${title}`, 'success');
+          return true;
+        }
+        if (resp.status === 403) {
+          showToast('Otomatik çalma için Spotify Premium gerekli.', 'error');
+        } else if (resp.status === 404) {
+          showToast('Önce telefonda Spotify uygulamasını aç.', 'info');
+        }
+      } catch (e) {}
+      return false;
+    }
+
+    function handleIncomingSpotifySync(row) {
+      if (!row || !row.text) return;
+      const raw = String(row.text).replace(/^\[SPOTIFY_SYNC\]\s*/, '').trim();
+      let payload = null;
+      try { payload = JSON.parse(raw); } catch (e) { return; }
+      if (!payload || !payload.uri || payload.deviceId === DARLING_DEVICE_ID) return;
+
+      const elapsed = payload.sentAt ? Math.max(0, Date.now() - Number(payload.sentAt)) : 0;
+      const pos = payload.is_playing ? (Number(payload.progress_ms || 0) + elapsed) : Number(payload.progress_ms || 0);
+      state.partnerSong = {
+        title: payload.title || 'Spotify Parçası',
+        artist: payload.artist || '',
+        source: 'Spotify',
+        trackUrl: payload.url || '',
+        trackUri: payload.uri || '',
+        progressMs: pos
+      };
+      saveState();
+      renderHome();
+
+      if (state.musicSynced && payload.is_playing && payload.uri !== lastAutoPlayedSpotifyUri) {
+        playSpotifyTrackAt(payload.uri, pos, payload.title || '');
+      }
+    }
+
     async function fetchCurrentlyPlayingSpotify() {
       let token = null;
       try { token = localStorage.getItem('darling_spotify_token'); } catch (e) {}
@@ -1043,9 +1139,18 @@
         if (data && data.item) {
           const title = data.item.name;
           const artist = (data.item.artists || []).map(a => a.name).join(', ');
-          state.activeSong = { title, artist, source: 'Spotify', trackUrl: (data.item.external_urls && data.item.external_urls.spotify) || '', trackUri: data.item.uri || '' };
+          const uri = data.item.uri || '';
+          const trackUrl = (data.item.external_urls && data.item.external_urls.spotify) || '';
+          const progressMs = Number(data.progress_ms || 0);
+          const isPlaying = !!data.is_playing;
+          state.activeSong = { title, artist, source: 'Spotify', trackUrl, trackUri: uri, progressMs, isPlaying };
           saveState();
           renderHome();
+          // Broadcast automatically whenever the track changes so partner stays synced live!
+          if (uri && uri !== lastBroadcastSpotifyUri) {
+            lastBroadcastSpotifyUri = uri;
+            broadcastSpotifySync(state.activeSong);
+          }
         }
       } catch (e) {}
     }
@@ -1053,7 +1158,7 @@
     function startSpotifyPolling() {
       if (spotifyPollTimer) clearInterval(spotifyPollTimer);
       fetchCurrentlyPlayingSpotify();
-      spotifyPollTimer = setInterval(fetchCurrentlyPlayingSpotify, 12000);
+      spotifyPollTimer = setInterval(fetchCurrentlyPlayingSpotify, 5000);
     }
 
     const GOOGLE_WEB_CLIENT_ID = '582371015414-4b8c9tva85oo5m3kmtlgbn4ra2nvtqug.apps.googleusercontent.com';
@@ -1629,7 +1734,14 @@
     }
 
     function toggleSilentMode() { state.silentMode = !state.silentMode; saveState(); renderHome(); showToast(state.silentMode ? 'Sessiz gönderim açıldı.' : 'Normal bildirim açıldı.'); }
-    function toggleMusicSync() { state.musicSynced = !state.musicSynced; saveState(); renderHome(); showToast(state.musicSynced ? 'Partnerinin müziğiyle senkronize edildin.' : 'Senkronizasyon kapatıldı.', 'success'); }
+    function toggleMusicSync() {
+      state.musicSynced = !state.musicSynced;
+      saveState(); renderHome();
+      if (state.musicSynced && state.partnerSong && state.partnerSong.trackUri) {
+        playSpotifyTrackAt(state.partnerSong.trackUri, state.partnerSong.progressMs || 0, state.partnerSong.title || '');
+      }
+      showToast(state.musicSynced ? 'Canlı müzik senkronu açıldı! Sonraki şarkılar otomatik çalacak.' : 'Senkronizasyon kapatıldı.', 'success');
+    }
 
     function openCurrentSongInSpotify() {
       const song = state.musicSynced ? state.partnerSong : state.activeSong;
@@ -1767,6 +1879,7 @@
         let changed = false;
 
         rows.slice().reverse().forEach(row => {
+          if (row.type === 'spotify_sync' || String(row.text || '').startsWith('[SPOTIFY_SYNC]')) return;
           const sbId = 'sb_' + row.id;
           if (existingIds.has(sbId)) return;
           const rawText = String(row.text || '').trim();
@@ -1806,6 +1919,10 @@
     let nudgesRealtimeChannel = null;
     function appendCloudNudgeRow(row, showLiveToast = false) {
       if (!row || !row.id) return false;
+      if (row.type === 'spotify_sync' || String(row.text || '').startsWith('[SPOTIFY_SYNC]')) {
+        handleIncomingSpotifySync(row);
+        return false;
+      }
       const sbId = 'sb_' + row.id;
       const rawText = String(row.text || '').trim();
       if (!rawText) return false;
