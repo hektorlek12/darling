@@ -261,6 +261,7 @@ public class DarlingWidgetProvider extends AppWidgetProvider {
                 if (sender.length() > 14) sender = sender.substring(0, 14);
                 String rawText = item.optString("text", "");
                 String type = item.optString("type", "text");
+                if ("spotify_sync".equals(type) || rawText.startsWith("[SPOTIFY_SYNC]")) continue;
 
                 if (rawText.startsWith("[FOTO] ") || ("photo".equals(type) && rawText.startsWith("http"))) {
                     String cleanUrl = rawText.replaceFirst("^\\[FOTO\\]\\s*", "").trim();
