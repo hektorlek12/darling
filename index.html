@@ -861,7 +861,13 @@
     // ===========================
     const SPOTIFY_CLIENT_ID = '66267ced5dcd4a7a8c5d5dce87b431c8';
     const SPOTIFY_SCOPES = 'user-read-currently-playing user-read-playback-state';
-    const SPOTIFY_REDIRECT = window.location.origin + window.location.pathname;
+    const SPOTIFY_NATIVE_REDIRECT = 'darling://spotify-callback';
+    function isNativeCapacitorApp() {
+      return !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+    }
+    function getSpotifyRedirectUri() {
+      return isNativeCapacitorApp() ? SPOTIFY_NATIVE_REDIRECT : (window.location.origin + window.location.pathname);
+    }
     let spotifyPollTimer = null;
 
     function spRandStr(len) {
@@ -897,7 +903,7 @@
         const params = new URLSearchParams({
           client_id: SPOTIFY_CLIENT_ID,
           response_type: 'code',
-          redirect_uri: SPOTIFY_REDIRECT,
+          redirect_uri: getSpotifyRedirectUri(),
           code_challenge_method: 'S256',
           code_challenge: challenge,
           scope: SPOTIFY_SCOPES
@@ -908,9 +914,7 @@
       }
     }
 
-    async function handleSpotifyCallback() {
-      const params = new URLSearchParams(window.location.search);
-      const code = params.get('code');
+    async function exchangeSpotifyCode(code) {
       if (!code) return;
       let verifier = null;
       try { verifier = localStorage.getItem('darling_spotify_verifier'); } catch (e) {}
@@ -923,7 +927,7 @@
             client_id: SPOTIFY_CLIENT_ID,
             grant_type: 'authorization_code',
             code,
-            redirect_uri: SPOTIFY_REDIRECT,
+            redirect_uri: getSpotifyRedirectUri(),
             code_verifier: verifier
           })
         });
@@ -931,13 +935,50 @@
         if (data.access_token) {
           localStorage.setItem('darling_spotify_token', data.access_token);
           if (data.refresh_token) localStorage.setItem('darling_spotify_refresh', data.refresh_token);
-          window.history.replaceState({}, document.title, window.location.pathname);
+          if (!isNativeCapacitorApp()) {
+            window.history.replaceState({}, document.title, window.location.pathname);
+          }
           showToast('Spotify bağlandı! Çalan şarkı okunuyor.', 'success');
           startSpotifyPolling();
+        } else {
+          showToast('Spotify yetkisi tamamlanamadı.', 'error');
         }
       } catch (e) {
         showToast('Spotify token alınamadı.', 'error');
       }
+    }
+
+    function parseSpotifyDeepLink(rawUrl) {
+      if (!rawUrl || !rawUrl.startsWith('darling://spotify-callback')) return;
+      try {
+        const qIndex = rawUrl.indexOf('?');
+        if (qIndex === -1) return;
+        const params = new URLSearchParams(rawUrl.slice(qIndex + 1));
+        const code = params.get('code');
+        if (code) exchangeSpotifyCode(code);
+      } catch (e) {}
+    }
+
+    function registerNativeSpotifyListener() {
+      const appPlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+      if (!isNativeCapacitorApp() || !appPlugin) return;
+      try {
+        appPlugin.addListener('appUrlOpen', (ev) => {
+          if (ev && ev.url) parseSpotifyDeepLink(ev.url);
+        });
+        if (typeof appPlugin.getLaunchUrl === 'function') {
+          appPlugin.getLaunchUrl().then((res) => {
+            if (res && res.url) parseSpotifyDeepLink(res.url);
+          }).catch(() => {});
+        }
+      } catch (e) {}
+    }
+
+    async function handleSpotifyCallback() {
+      registerNativeSpotifyListener();
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get('code');
+      if (code) await exchangeSpotifyCode(code);
     }
 
     async function refreshSpotifyToken() {
