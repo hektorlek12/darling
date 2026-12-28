@@ -25,21 +25,58 @@ jobs:
           java-version: '17'
 
       - name: Restore Pinned Debug Keystore (Permanent SHA-1)
-        env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
         run: |
           mkdir -p ~/.android
-          if [ -f firebase/darling-debug.keystore ]; then
-            cp firebase/darling-debug.keystore ~/.android/debug.keystore
-            echo "PERMANENT KEYSTORE LOADED FROM firebase/darling-debug.keystore"
-          elif [ -n "$KEYSTORE_B64" ] && printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -di > ~/.android/debug.keystore 2>/dev/null && [ -s ~/.android/debug.keystore ]; then
-            echo "PERMANENT KEYSTORE LOADED FROM GITHUB SECRET"
-          else
-            rm -f ~/.android/debug.keystore
-            echo "::error::firebase/darling-debug.keystore NOT FOUND! Upload it so SHA-1 stays fixed."
-            exit 1
-          fi
-          keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep -E "SHA1:|SHA256:" || true
+          cat << 'B64EOF' | tr -d '[:space:]' | base64 -d > ~/.android/debug.keystore
+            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
+          B64EOF
+          keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep -E "SHA1:|SHA256:"
 
       - name: Prepare www folder
         run: |
@@ -313,9 +350,7 @@ jobs:
           python3 - << 'PY'
           import os, re
           gp = "android/app/build.gradle"
-          ks_abs = os.path.abspath("firebase/darling-debug.keystore")
-          if not os.path.exists(ks_abs):
-              ks_abs = os.path.expanduser("~/.android/debug.keystore")
+          ks_abs = os.path.expanduser("~/.android/debug.keystore")
           if not os.path.exists(ks_abs):
               raise SystemExit("ERROR: No debug keystore found!")
           g = open(gp, "r", encoding="utf-8").read()
