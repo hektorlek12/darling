@@ -1838,6 +1838,17 @@
       const tryNative = isNativeCapacitorApp() && geoPlugin;
 
       if (tryNative) {
+        // Trigger native one-tap "Cihaz konumunu aç?" dialog if device GPS/location is off
+        try {
+          const locBridge = window.DarlingLocation;
+          if (locBridge && typeof locBridge.isLocationEnabled === 'function' && !locBridge.isLocationEnabled()) {
+            showToast('Konum kapalı — açma penceresi gösteriliyor...', 'info');
+            if (typeof locBridge.promptEnableLocation === 'function') {
+              locBridge.promptEnableLocation();
+              await new Promise(res => setTimeout(res, 2500));
+            }
+          }
+        } catch (e) {}
         try {
           if (typeof geoPlugin.requestPermissions === 'function') {
             await geoPlugin.requestPermissions();
