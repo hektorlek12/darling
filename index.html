@@ -320,7 +320,7 @@
             </div>
             <div class="min-w-0 flex-1">
               <div class="text-xs text-zinc-500">Partnerinin Durumu</div>
-              <div id="partner-status-name" class="text-sm font-semibold text-white truncate">Selin</div>
+              <div id="partner-status-name" class="text-sm font-semibold text-white truncate">Henüz eşleşmedi</div>
               <div id="partner-mood-text" class="text-xs text-zinc-400 mt-0.5 truncate">Özledi • Çay içiyor</div>
             </div>
           </div>
@@ -1390,30 +1390,16 @@
       silentMode: false,
       musicSynced: false,
       spotifyJamUrl: '',
-      activeSong: { title: 'Bir Derdim Var', artist: 'mor ve ötesi', source: 'Spotify' },
-      partnerSong: { title: 'Senden Daha Güzel', artist: 'Duman', source: 'Spotify' },
+      activeSong: { title: '', artist: '', source: '' },
+      partnerSong: { title: '', artist: '', source: '' },
       photoRetentionDays: 30,
       locationSharing: false,
       myLiveCoords: null,
-      users: [
-        { id: 'u1', name: 'Emir', email: 'emir@darling.app', password: '123456', role: 'user', status: 'active', pairCode: 'DRL-8492', partnerEmail: 'selin@darling.app', startDate: '2026-04-24', myMood: 'Özledim' },
-        { id: 'u2', name: 'Selin', email: 'selin@darling.app', password: '123456', role: 'user', status: 'active', pairCode: 'DRL-2041', partnerEmail: 'emir@darling.app', startDate: '2026-04-24', myMood: 'Özledi • Çay içiyor' },
-        { id: 'u0', name: 'Yönetici', email: 'admin@darling.app', password: 'admin123', role: 'admin', status: 'active', pairCode: 'DRL-0001', partnerEmail: 'selin@darling.app', startDate: '2026-04-24', myMood: 'Çevrimiçi' }
-      ],
-      devices: [
-        { id: 'd1', name: 'Android Telefon', user: 'Emir', ip: '88.234.12.41', lastSeen: 'Şimdi', rule: 'allowed' },
-        { id: 'd2', name: 'Samsung S24', user: 'Selin', ip: '176.43.88.102', lastSeen: '5 dk önce', rule: 'allowed' }
-      ],
-      nudges: [
-        { id: 'n1', sender: 'Selin', text: 'Seni düşünüyorum', time: '14:22', type: 'text', silent: false }
-      ],
-      memories: [
-        { id: 'm1', title: 'Sapanca Göl Kenarı', date: '2026-08-19', category: 'Tatil', song: 'Gülpembe', note: 'Sessiz ve huzurlu hafta sonu.', lat: 40.6905, lng: 30.2634 },
-        { id: 'm2', title: 'Adapazarı Akşam Yemeği', date: '2026-10-03', category: 'Yemek', song: 'Her Şeyi Yak', note: 'Özel kutlamamız.', lat: 40.7806, lng: 30.4033 }
-      ],
-      capsules: [
-        { id: 'c1', title: '1. Yıl Dönümü Mektubu', author: 'Emir', unlockDate: '2027-04-24', message: 'İlk yılımız kutlu olsun sevgilim!' }
-      ],
+      users: [],
+      devices: [],
+      nudges: [],
+      memories: [],
+      capsules: [],
       matches: [],
       wheelOptions: SURPRISE_WHEEL_SETS[0].slice(),
       loveNotes: LOVE_NOTES_POOL.slice(),
@@ -1684,8 +1670,9 @@
       document.getElementById('partner-mood-text').textContent = partner ? (partner.myMood || 'Çevrimiçi') : 'Ayarlardan eşleş';
 
       const shownSong = state.musicSynced ? state.partnerSong : state.activeSong;
-      document.getElementById('now-playing-title').textContent = shownSong.title;
-      document.getElementById('now-playing-artist').textContent = `${shownSong.artist} • ${shownSong.source || 'Spotify'}`;
+      const hasSong = shownSong && shownSong.title && shownSong.title.trim().length > 0;
+      document.getElementById('now-playing-title').textContent = hasSong ? shownSong.title : 'Henüz şarkı yok';
+      document.getElementById('now-playing-artist').textContent = hasSong ? `${shownSong.artist}${shownSong.source ? ' • ' + shownSong.source : ''}` : 'Spotify bağlandığında burada görünür';
       document.getElementById('music-sync-dot').textContent = state.musicSynced ? 'Senkronize' : 'Kendi müziğin';
       document.getElementById('music-sync-dot').className = state.musicSynced ? 'text-[10px] text-emerald-400 font-medium' : 'text-[10px] text-zinc-500';
       document.getElementById('music-sync-btn').textContent = state.musicSynced ? 'Senkronu Kapat' : 'Senkronize Et';
