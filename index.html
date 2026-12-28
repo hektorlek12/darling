@@ -346,10 +346,14 @@
               <button id="music-sync-btn" onclick="toggleMusicSync()" class="btn-secondary flex-1 py-1.5 text-[11px]">Senkronize Et</button>
             </div>
             <div class="flex items-center gap-2 pt-2 border-t border-zinc-800/80">
-              <button id="jam-join-btn" onclick="joinSpotifyJam()" class="flex-1 py-1.5 px-3 rounded-lg text-[11px] font-medium bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition flex items-center justify-center gap-1.5">
+              <button id="open-track-btn" onclick="openCurrentSongInSpotify()" class="flex-1 py-1.5 px-2.5 rounded-lg text-[11px] font-medium bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition flex items-center justify-center gap-1">
+                <i data-lucide="play" class="w-3.5 h-3.5"></i> Şarkıyı Aç
+              </button>
+              <button id="jam-join-btn" onclick="joinSpotifyJam()" class="flex-1 py-1.5 px-2.5 rounded-lg text-[11px] font-medium bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-700 transition flex items-center justify-center gap-1">
                 <i data-lucide="radio" class="w-3.5 h-3.5"></i> Jam'e Katıl
               </button>
-              <button onclick="openEditJamModal()" class="btn-secondary py-1.5 px-2.5 text-[11px]" title="Kalıcı Jam Linkini Kaydet">Link</button>
+              <button onclick="pasteAndSaveSpotifyJam()" class="btn-secondary py-1.5 px-2 text-[11px]" title="Panodaki Jam Linkini Tek Tıkla Kaydet">Yapıştır</button>
+              <button onclick="openEditJamModal()" class="btn-secondary py-1.5 px-2 text-[11px]" title="Jam Linkini Düzenle">Link</button>
             </div>
           </div>
 
@@ -1039,7 +1043,7 @@
         if (data && data.item) {
           const title = data.item.name;
           const artist = (data.item.artists || []).map(a => a.name).join(', ');
-          state.activeSong = { title, artist, source: 'Spotify' };
+          state.activeSong = { title, artist, source: 'Spotify', trackUrl: (data.item.external_urls && data.item.external_urls.spotify) || '', trackUri: data.item.uri || '' };
           saveState();
           renderHome();
         }
@@ -1052,7 +1056,7 @@
       spotifyPollTimer = setInterval(fetchCurrentlyPlayingSpotify, 12000);
     }
 
-    const GOOGLE_WEB_CLIENT_ID = '165895168608-l8jaonn4sj7hav80tjlg5bof2v5vikso.apps.googleusercontent.com';
+    const GOOGLE_WEB_CLIENT_ID = '582371015414-4b8c9tva85oo5m3kmtlgbn4ra2nvtqug.apps.googleusercontent.com';
 
     async function handleGoogleSignIn() {
       if (!sb) { showToast('Supabase bağlantısı yok.', 'error'); return; }
@@ -1110,8 +1114,13 @@
           enterApp();
           showToast(`Hoş geldin, ${existing.name}!`, 'success');
         } catch (err) {
-          const detail = (err && (err.message || err.error || err.code)) ? `${err.code ? '[' + err.code + '] ' : ''}${err.message || err.error}` : String(err || 'Bilinmeyen hata');
-          showToast('Google giriş hatası: ' + detail, 'error');
+          const code = err && err.code;
+          const msg = (err && (err.message || err.error)) || String(err || 'Bilinmeyen hata');
+          if (String(code) === '10' || /\[10\]|DEVELOPER_ERROR/i.test(msg)) {
+            showToast('Google [10] hatası: APK SHA-1 parmak izi Firebase (darling-f33f1) ve Google Cloud OAuth ile eşleşmiyor. Kurulum rehberindeki SHA-1 adımını kontrol et.', 'error');
+          } else {
+            showToast('Google giriş hatası: ' + (code ? `[${code}] ` : '') + msg, 'error');
+          }
         }
         return;
       }
@@ -1168,29 +1177,29 @@
     // RICH CURATED POOLS (INFINITE SHUFFLE)
     // ===========================
     const MEDIA_POOL = [
-      { id: 'f1', title: 'La La Land', category: 'film', tag: 'Romantik Müzikal', year: '2016', gradient: 'from-indigo-900 via-purple-900 to-rose-900', desc: 'Los Angeles\'ta hayallerinin peşinden giden bir caz piyanisti ve oyuncu adayının büyüleyici aşk hikayesi.' },
-      { id: 'f2', title: 'Before Sunrise', category: 'film', tag: 'Romantik Dram', year: '1995', gradient: 'from-amber-900 via-orange-950 to-zinc-900', desc: 'Trende tanışan iki gencin Viyana sokaklarında sabaha kadar süren unutulmaz sohbeti ve yürüyüşü.' },
-      { id: 'f3', title: 'Inception', category: 'film', tag: 'Bilim Kurgu', year: '2010', gradient: 'from-sky-950 via-slate-900 to-zinc-950', desc: 'Rüyaların içine girerek fikir çalan ve bu kez bir fikir ekmeye çalışan bir ekibin zihin yakan macerası.' },
-      { id: 'f4', title: 'Interstellar', category: 'film', tag: 'Bilim Kurgu', year: '2014', gradient: 'from-zinc-900 via-blue-950 to-black', desc: 'İnsanlığı kurtarmak için solucan deliğinden geçen bir babanın zaman ve sevgi üzerine destanı.' },
-      { id: 'f5', title: 'About Time', category: 'film', tag: 'Romantik Komedi', year: '2013', gradient: 'from-rose-950 via-zinc-900 to-amber-950', desc: 'Zamanda yolculuk yapabildiğini öğrenen bir gencin gerçek aşkı ve hayatın küçük anlarını keşfetmesi.' },
-      { id: 'f6', title: 'Brooklyn Nine-Nine', category: 'film', tag: 'Komedi Dizisi', year: '2013', gradient: 'from-blue-900 via-zinc-900 to-amber-900', desc: 'Brooklyn\'deki bir karakolda geçen hızlı tempolu, sıcak ve bol kahkahalı ekip komedisi.' },
-      { id: 'f7', title: 'How I Met Your Mother', category: 'film', tag: 'Sitcom', year: '2005', gradient: 'from-yellow-900 via-zinc-900 to-zinc-950', desc: 'New York\'ta sıkı dostların aşk, kariyer ve sarı şemsiye etrafındaki unutulmaz hikayeleri.' },
-      { id: 'f8', title: 'Shutter Island', category: 'film', tag: 'Gerilim', year: '2010', gradient: 'from-slate-900 via-zinc-900 to-emerald-950', desc: 'Issız bir adadaki akıl hastanesinde kaybolan bir hastayı ararken akıl almaz sırlarla yüzleşen dedektif.' },
-      { id: 'an1', title: 'Your Name (Kimi no Na wa)', category: 'anime', tag: 'Anime Film', year: '2016', gradient: 'from-sky-900 via-indigo-900 to-rose-900', desc: 'Bedenleri gizemli şekilde yer değiştiren iki gencin zamanı ve kaderi aşan dokunaklı hikayesi.' },
-      { id: 'an2', title: 'Attack on Titan', category: 'anime', tag: 'Aksiyon Anime', year: '2013', gradient: 'from-stone-900 via-red-950 to-zinc-950', desc: 'Dev duvarların ardında hayatta kalmaya çalışan insanlığın özgürlük mücadelesi.' },
-      { id: 'an3', title: 'Spirited Away (Ruhların Kaçışı)', category: 'anime', tag: 'Studio Ghibli', year: '2001', gradient: 'from-emerald-950 via-teal-900 to-rose-950', desc: 'Ruhlar dünyasına sürüklenen küçük Chihiro\'nun ailesini kurtarmak için verdiği büyülü yolculuk.' },
-      { id: 'an4', title: 'Demon Slayer', category: 'anime', tag: 'Fantastik Anime', year: '2019', gradient: 'from-rose-950 via-zinc-900 to-emerald-950', desc: 'Ailesini kaybeden Tanjiro\'nun kız kardeşini kurtarmak için iblis avcısına dönüşme hikayesi.' },
-      { id: 'an5', title: 'Howl\'s Moving Castle', category: 'anime', tag: 'Studio Ghibli', year: '2004', gradient: 'from-indigo-950 via-sky-900 to-amber-900', desc: 'Lanetlenen genç bir kızın yürüyen büyülü şatoda büyücü Howl ile başlayan romantik macerası.' },
-      { id: 'an6', title: 'Violet Evergarden', category: 'anime', tag: 'Dram Anime', year: '2018', gradient: 'from-violet-950 via-indigo-950 to-zinc-900', desc: 'Savaş sonrası insanların duygularını mektuplara döken genç bir kızın "Seni seviyorum"un anlamını arayışı.' },
-      { id: 'an7', title: 'Suzume', category: 'anime', tag: 'Anime Film', year: '2022', gradient: 'from-blue-950 via-cyan-950 to-rose-950', desc: 'Japonya genelinde felaketlere yol açan gizemli kapıları kapatmak için yola çıkan Suzume\'nin hikayesi.' },
-      { id: 'an8', title: 'Death Note', category: 'anime', tag: 'Gerilim Anime', year: '2006', gradient: 'from-zinc-950 via-red-950 to-black', desc: 'İsmi yazılan kişinin hayatını sona erdiren defteri bulan dahi öğrenci ile dedektif L\'nin zeka savaşı.' },
-      { id: 'am1', title: 'Inside Out (Ters Yüz)', category: 'animasyon', tag: 'Pixar', year: '2015', gradient: 'from-amber-900 via-sky-900 to-rose-900', desc: 'Bir çocuğun zihnindeki Neşe, Üzüntü, Öfke ve Korku duygularının eğlenceli ve duygusal macerası.' },
-      { id: 'am2', title: 'Ratatouille', category: 'animasyon', tag: 'Pixar', year: '2007', gradient: 'from-orange-950 via-amber-900 to-zinc-900', desc: 'Paris\'in en ünlü restoranında şef olmayı hayal eden yetenekli fare Remy\'nin sıcacık hikayesi.' },
-      { id: 'am3', title: 'Up (Yukarı Bak)', category: 'animasyon', tag: 'Pixar', year: '2009', gradient: 'from-sky-900 via-amber-800 to-rose-900', desc: 'Evinin çatısına binlerce balon bağlayıp hayallerindeki şelaleye uçan yaşlı Carl\'ın duygusal yolculuğu.' },
-      { id: 'am4', title: 'Coco', category: 'animasyon', tag: 'Müzikal Animasyon', year: '2017', gradient: 'from-purple-950 via-orange-900 to-amber-900', desc: 'Müzisyen olma hayali kuran Miguel\'in Ölüler Diyarı\'nda ailesinin geçmişini keşfettiği renkli serüven.' },
-      { id: 'am5', title: 'Wall-E', category: 'animasyon', tag: 'Romantik Bilim Kurgu', year: '2008', gradient: 'from-slate-900 via-amber-950 to-sky-950', desc: 'Terk edilmiş Dünya\'yı temizleyen sevimli robot Wall-E\'nin EVE\'e olan sözsüz ama çok tatlı aşkı.' },
-      { id: 'am6', title: 'Spider-Man: Into the Spider-Verse', category: 'animasyon', tag: 'Aksiyon Animasyon', year: '2018', gradient: 'from-rose-950 via-indigo-950 to-cyan-950', desc: 'Farklı evrenlerden gelen Örümcek Kahramanların birleştiği görsel şölen niteliğinde bir macera.' },
-      { id: 'am7', title: 'Elemental (Elementler)', category: 'animasyon', tag: 'Romantik Animasyon', year: '2023', gradient: 'from-orange-900 via-zinc-900 to-blue-900', desc: 'Ateş elementinden Ember ile Su elementinden Wade\'in zıt kutupları birleştiren tatlı hikayesi.' }
+      { id: 'f1', title: 'La La Land', wikiTitle: 'La La Land', category: 'film', tag: 'Romantik Müzikal', year: '2016', gradient: 'from-indigo-900 via-purple-900 to-rose-900', desc: 'Los Angeles\'ta hayallerinin peşinden giden bir caz piyanisti ve oyuncu adayının büyüleyici aşk hikayesi.' },
+      { id: 'f2', title: 'Before Sunrise', wikiTitle: 'Before Sunrise', category: 'film', tag: 'Romantik Dram', year: '1995', gradient: 'from-amber-900 via-orange-950 to-zinc-900', desc: 'Trende tanışan iki gencin Viyana sokaklarında sabaha kadar süren unutulmaz sohbeti ve yürüyüşü.' },
+      { id: 'f3', title: 'Inception', wikiTitle: 'Inception', category: 'film', tag: 'Bilim Kurgu', year: '2010', gradient: 'from-sky-950 via-slate-900 to-zinc-950', desc: 'Rüyaların içine girerek fikir çalan ve bu kez bir fikir ekmeye çalışan bir ekibin zihin yakan macerası.' },
+      { id: 'f4', title: 'Interstellar', wikiTitle: 'Interstellar (film)', category: 'film', tag: 'Bilim Kurgu', year: '2014', gradient: 'from-zinc-900 via-blue-950 to-black', desc: 'İnsanlığı kurtarmak için solucan deliğinden geçen bir babanın zaman ve sevgi üzerine destanı.' },
+      { id: 'f5', title: 'About Time', wikiTitle: 'About Time (2013 film)', category: 'film', tag: 'Romantik Komedi', year: '2013', gradient: 'from-rose-950 via-zinc-900 to-amber-950', desc: 'Zamanda yolculuk yapabildiğini öğrenen bir gencin gerçek aşkı ve hayatın küçük anlarını keşfetmesi.' },
+      { id: 'f6', title: 'Brooklyn Nine-Nine', wikiTitle: 'Brooklyn Nine-Nine', category: 'film', tag: 'Komedi Dizisi', year: '2013', gradient: 'from-blue-900 via-zinc-900 to-amber-900', desc: 'Brooklyn\'deki bir karakolda geçen hızlı tempolu, sıcak ve bol kahkahalı ekip komedisi.' },
+      { id: 'f7', title: 'How I Met Your Mother', wikiTitle: 'How I Met Your Mother', category: 'film', tag: 'Sitcom', year: '2005', gradient: 'from-yellow-900 via-zinc-900 to-zinc-950', desc: 'New York\'ta sıkı dostların aşk, kariyer ve sarı şemsiye etrafındaki unutulmaz hikayeleri.' },
+      { id: 'f8', title: 'Shutter Island', wikiTitle: 'Shutter Island (film)', category: 'film', tag: 'Gerilim', year: '2010', gradient: 'from-slate-900 via-zinc-900 to-emerald-950', desc: 'Issız bir adadaki akıl hastanesinde kaybolan bir hastayı ararken akıl almaz sırlarla yüzleşen dedektif.' },
+      { id: 'an1', title: 'Your Name (Kimi no Na wa)', wikiTitle: 'Your Name', category: 'anime', tag: 'Anime Film', year: '2016', gradient: 'from-sky-900 via-indigo-900 to-rose-900', desc: 'Bedenleri gizemli şekilde yer değiştiren iki gencin zamanı ve kaderi aşan dokunaklı hikayesi.' },
+      { id: 'an2', title: 'Attack on Titan', wikiTitle: 'Attack on Titan', category: 'anime', tag: 'Aksiyon Anime', year: '2013', gradient: 'from-stone-900 via-red-950 to-zinc-950', desc: 'Dev duvarların ardında hayatta kalmaya çalışan insanlığın özgürlük mücadelesi.' },
+      { id: 'an3', title: 'Spirited Away (Ruhların Kaçışı)', wikiTitle: 'Spirited Away', category: 'anime', tag: 'Studio Ghibli', year: '2001', gradient: 'from-emerald-950 via-teal-900 to-rose-950', desc: 'Ruhlar dünyasına sürüklenen küçük Chihiro\'nun ailesini kurtarmak için verdiği büyülü yolculuk.' },
+      { id: 'an4', title: 'Demon Slayer', wikiTitle: 'Demon Slayer: Kimetsu no Yaiba', category: 'anime', tag: 'Fantastik Anime', year: '2019', gradient: 'from-rose-950 via-zinc-900 to-emerald-950', desc: 'Ailesini kaybeden Tanjiro\'nun kız kardeşini kurtarmak için iblis avcısına dönüşme hikayesi.' },
+      { id: 'an5', title: 'Howl\'s Moving Castle', wikiTitle: 'Howl's Moving Castle (film)', category: 'anime', tag: 'Studio Ghibli', year: '2004', gradient: 'from-indigo-950 via-sky-900 to-amber-900', desc: 'Lanetlenen genç bir kızın yürüyen büyülü şatoda büyücü Howl ile başlayan romantik macerası.' },
+      { id: 'an6', title: 'Violet Evergarden', wikiTitle: 'Violet Evergarden', category: 'anime', tag: 'Dram Anime', year: '2018', gradient: 'from-violet-950 via-indigo-950 to-zinc-900', desc: 'Savaş sonrası insanların duygularını mektuplara döken genç bir kızın "Seni seviyorum"un anlamını arayışı.' },
+      { id: 'an7', title: 'Suzume', wikiTitle: 'Suzume', category: 'anime', tag: 'Anime Film', year: '2022', gradient: 'from-blue-950 via-cyan-950 to-rose-950', desc: 'Japonya genelinde felaketlere yol açan gizemli kapıları kapatmak için yola çıkan Suzume\'nin hikayesi.' },
+      { id: 'an8', title: 'Death Note', wikiTitle: 'Death Note', category: 'anime', tag: 'Gerilim Anime', year: '2006', gradient: 'from-zinc-950 via-red-950 to-black', desc: 'İsmi yazılan kişinin hayatını sona erdiren defteri bulan dahi öğrenci ile dedektif L\'nin zeka savaşı.' },
+      { id: 'am1', title: 'Inside Out (Ters Yüz)', wikiTitle: 'Inside Out (2015 film)', category: 'animasyon', tag: 'Pixar', year: '2015', gradient: 'from-amber-900 via-sky-900 to-rose-900', desc: 'Bir çocuğun zihnindeki Neşe, Üzüntü, Öfke ve Korku duygularının eğlenceli ve duygusal macerası.' },
+      { id: 'am2', title: 'Ratatouille', wikiTitle: 'Ratatouille (film)', category: 'animasyon', tag: 'Pixar', year: '2007', gradient: 'from-orange-950 via-amber-900 to-zinc-900', desc: 'Paris\'in en ünlü restoranında şef olmayı hayal eden yetenekli fare Remy\'nin sıcacık hikayesi.' },
+      { id: 'am3', title: 'Up (Yukarı Bak)', wikiTitle: 'Up (2009 film)', category: 'animasyon', tag: 'Pixar', year: '2009', gradient: 'from-sky-900 via-amber-800 to-rose-900', desc: 'Evinin çatısına binlerce balon bağlayıp hayallerindeki şelaleye uçan yaşlı Carl\'ın duygusal yolculuğu.' },
+      { id: 'am4', title: 'Coco', wikiTitle: 'Coco (2017 film)', category: 'animasyon', tag: 'Müzikal Animasyon', year: '2017', gradient: 'from-purple-950 via-orange-900 to-amber-900', desc: 'Müzisyen olma hayali kuran Miguel\'in Ölüler Diyarı\'nda ailesinin geçmişini keşfettiği renkli serüven.' },
+      { id: 'am5', title: 'Wall-E', wikiTitle: 'WALL-E', category: 'animasyon', tag: 'Romantik Bilim Kurgu', year: '2008', gradient: 'from-slate-900 via-amber-950 to-sky-950', desc: 'Terk edilmiş Dünya\'yı temizleyen sevimli robot Wall-E\'nin EVE\'e olan sözsüz ama çok tatlı aşkı.' },
+      { id: 'am6', title: 'Spider-Man: Into the Spider-Verse', wikiTitle: 'Spider-Man: Into the Spider-Verse', category: 'animasyon', tag: 'Aksiyon Animasyon', year: '2018', gradient: 'from-rose-950 via-indigo-950 to-cyan-950', desc: 'Farklı evrenlerden gelen Örümcek Kahramanların birleştiği görsel şölen niteliğinde bir macera.' },
+      { id: 'am7', title: 'Elemental (Elementler)', wikiTitle: 'Elemental (2023 film)', category: 'animasyon', tag: 'Romantik Animasyon', year: '2023', gradient: 'from-orange-900 via-zinc-900 to-blue-900', desc: 'Ateş elementinden Ember ile Su elementinden Wade\'in zıt kutupları birleştiren tatlı hikayesi.' }
     ];
 
     const VENUE_POOL = [
@@ -1598,7 +1607,7 @@
       locStatus.textContent = state.locationSharing ? 'Paylaşılıyor (Açık)' : 'Kapalı';
       locStatus.className = state.locationSharing ? 'text-sm font-semibold text-emerald-400 truncate' : 'text-sm font-semibold text-zinc-300 truncate';
       locBtn.textContent = state.locationSharing ? 'Durdur' : 'Aç';
-      locCoords.textContent = state.myLiveCoords ? `${state.myLiveCoords.lat}, ${state.myLiveCoords.lng}` : 'İzinli ve şeffaf paylaşım';
+      locCoords.textContent = state.myLiveCoords ? `${state.myLiveCoords.lat}, ${state.myLiveCoords.lng}${state.myLiveCoords.source ? ' • ' + state.myLiveCoords.source : ''}` : 'GPS + Ağ + İnternet yedekli';
 
       const feed = document.getElementById('nudge-feed');
       feed.innerHTML = state.nudges.slice(0, 15).map(n => {
@@ -1620,6 +1629,42 @@
 
     function toggleSilentMode() { state.silentMode = !state.silentMode; saveState(); renderHome(); showToast(state.silentMode ? 'Sessiz gönderim açıldı.' : 'Normal bildirim açıldı.'); }
     function toggleMusicSync() { state.musicSynced = !state.musicSynced; saveState(); renderHome(); showToast(state.musicSynced ? 'Partnerinin müziğiyle senkronize edildin.' : 'Senkronizasyon kapatıldı.', 'success'); }
+
+    function openCurrentSongInSpotify() {
+      const song = state.musicSynced ? state.partnerSong : state.activeSong;
+      if (song && song.trackUrl) {
+        window.open(song.trackUrl, '_blank', 'noopener');
+        return;
+      }
+      if (song && song.trackUri) {
+        window.open(song.trackUri, '_blank', 'noopener');
+        return;
+      }
+      if (song && song.title) {
+        const q = encodeURIComponent(`${song.title} ${song.artist || ''}`.trim());
+        window.open(`https://open.spotify.com/search/${q}`, '_blank', 'noopener');
+        showToast('Şarkı Spotify'da aratılıyor...', 'info');
+        return;
+      }
+      showToast('Önce Spotify bağla veya şarkı seç.', 'info');
+    }
+
+    async function pasteAndSaveSpotifyJam() {
+      try {
+        const text = (await navigator.clipboard.readText() || '').trim();
+        if (text && /spotify\.(link|com)/i.test(text)) {
+          state.spotifyJamUrl = text;
+          saveState();
+          renderHome();
+          showToast('Panodaki Spotify Jam linki kaydedildi!', 'success');
+          return;
+        }
+        showToast('Panoda geçerli bir Spotify Jam linki bulunamadı.', 'info');
+        openEditJamModal();
+      } catch (e) {
+        openEditJamModal();
+      }
+    }
 
     function joinSpotifyJam() {
       if (!state.spotifyJamUrl) {
@@ -1694,30 +1739,161 @@
     }
     function updateMyMood() { const me = currentUser(); if (!me) return; me.myMood = document.getElementById('my-mood-select').value; saveState(); showToast('Ruh halin güncellendi.'); }
 
+    let locationWatchId = null;
+    let locationWatchIsNative = false;
+
+    function applyLiveCoords(lat, lng, sourceLabel, enableShare = false) {
+      state.myLiveCoords = {
+        lat: Number(Number(lat).toFixed(4)),
+        lng: Number(Number(lng).toFixed(4)),
+        source: sourceLabel
+      };
+      if (enableShare) state.locationSharing = true;
+      saveState();
+      renderHome();
+      if (mapInstance) renderLiveLocMarker();
+    }
+
+    async function fetchApproximateIpLocation() {
+      const providers = [
+        async () => {
+          const r = await fetch('https://ipwho.is/', { cache: 'no-store' });
+          const d = await r.json();
+          if (d && d.success && typeof d.latitude === 'number' && typeof d.longitude === 'number') {
+            return { lat: d.latitude, lng: d.longitude, city: d.city || d.region || '' };
+          }
+          return null;
+        },
+        async () => {
+          const r = await fetch('https://ipapi.co/json/', { cache: 'no-store' });
+          const d = await r.json();
+          if (d && typeof d.latitude === 'number' && typeof d.longitude === 'number') {
+            return { lat: d.latitude, lng: d.longitude, city: d.city || d.region || '' };
+          }
+          return null;
+        }
+      ];
+      for (const fn of providers) {
+        try {
+          const res = await fn();
+          if (res) return res;
+        } catch (e) {}
+      }
+      return null;
+    }
+
+    function stopLocationWatch() {
+      const geoPlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Geolocation;
+      if (locationWatchId !== null) {
+        try {
+          if (locationWatchIsNative && geoPlugin) geoPlugin.clearWatch({ id: locationWatchId });
+          else if (navigator.geolocation) navigator.geolocation.clearWatch(locationWatchId);
+        } catch (e) {}
+        locationWatchId = null;
+        locationWatchIsNative = false;
+      }
+    }
+
+    async function startLocationWatch() {
+      stopLocationWatch();
+      const geoPlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Geolocation;
+      if (isNativeCapacitorApp() && geoPlugin && typeof geoPlugin.watchPosition === 'function') {
+        try {
+          locationWatchIsNative = true;
+          locationWatchId = await geoPlugin.watchPosition(
+            { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 },
+            (pos, err) => {
+              if (!err && pos && pos.coords) {
+                applyLiveCoords(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy <= 60 ? 'GPS' : 'Ağ/Wi-Fi', true);
+              }
+            }
+          );
+          return;
+        } catch (e) {}
+      }
+      if (navigator.geolocation && typeof navigator.geolocation.watchPosition === 'function') {
+        locationWatchIsNative = false;
+        locationWatchId = navigator.geolocation.watchPosition(
+          (pos) => applyLiveCoords(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy <= 60 ? 'GPS' : 'Ağ/Wi-Fi', true),
+          () => {},
+          { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 }
+        );
+      }
+    }
+
     function toggleLocationSharing() {
       if (!state.locationSharing) {
         requestLocationPermission(true);
       } else {
         state.locationSharing = false;
+        stopLocationWatch();
         saveState(); renderHome();
         if (liveLocMarker && mapInstance) { mapInstance.removeLayer(liveLocMarker); liveLocMarker = null; }
         showToast('Konum paylaşımı durduruldu.');
       }
     }
 
-    function requestLocationPermission(enableShare = false) {
-      if (!navigator.geolocation) { showToast('Tarayıcı konum desteklemiyor.', 'error'); return; }
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          state.myLiveCoords = { lat: Number(pos.coords.latitude.toFixed(4)), lng: Number(pos.coords.longitude.toFixed(4)) };
-          if (enableShare) state.locationSharing = true;
-          saveState(); renderHome();
-          if (mapInstance) renderLiveLocMarker();
+    async function requestLocationPermission(enableShare = false) {
+      const geoPlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Geolocation;
+      const tryNative = isNativeCapacitorApp() && geoPlugin;
+
+      if (tryNative) {
+        try {
+          if (typeof geoPlugin.requestPermissions === 'function') {
+            await geoPlugin.requestPermissions();
+          }
+        } catch (e) {}
+
+        // Tier 1: High-accuracy GPS
+        try {
+          const pos = await geoPlugin.getCurrentPosition({ enableHighAccuracy: true, timeout: 7000, maximumAge: 60000 });
+          if (pos && pos.coords) {
+            applyLiveCoords(pos.coords.latitude, pos.coords.longitude, 'GPS', enableShare);
+            if (enableShare) startLocationWatch();
+            showToast('GPS konumu alındı ve haritaya işlendi!', 'success');
+            return;
+          }
+        } catch (e) {}
+
+        // Tier 2: Network / Wi-Fi / Cell tower (low accuracy)
+        try {
+          const pos = await geoPlugin.getCurrentPosition({ enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
+          if (pos && pos.coords) {
+            applyLiveCoords(pos.coords.latitude, pos.coords.longitude, 'Ağ/Wi-Fi', enableShare);
+            if (enableShare) startLocationWatch();
+            showToast('GPS kapalı/zayıf olduğu için ağ üzerinden konum alındı.', 'info');
+            return;
+          }
+        } catch (e) {}
+      } else if (navigator.geolocation) {
+        // Web Tier 1 -> Tier 2 fallback
+        const getWebPos = (opts) => new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, opts));
+        try {
+          const pos = await getWebPos({ enableHighAccuracy: true, timeout: 7000, maximumAge: 60000 });
+          applyLiveCoords(pos.coords.latitude, pos.coords.longitude, 'GPS', enableShare);
+          if (enableShare) startLocationWatch();
           showToast('Konum izni alındı ve haritaya işlendi!', 'success');
-        },
-        () => showToast('Konum izni reddedildi veya alınamadı.', 'error'),
-        { enableHighAccuracy: true, timeout: 8000 }
-      );
+          return;
+        } catch (e) {}
+        try {
+          const pos = await getWebPos({ enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
+          applyLiveCoords(pos.coords.latitude, pos.coords.longitude, 'Ağ/Wi-Fi', enableShare);
+          if (enableShare) startLocationWatch();
+          showToast('GPS alınamadı, ağ tabanlı yaklaşık konum kullanıldı.', 'info');
+          return;
+        } catch (e) {}
+      }
+
+      // Tier 3: Internet / IP-based approximate location fallback
+      const approx = await fetchApproximateIpLocation();
+      if (approx) {
+        const label = approx.city ? `Yaklaşık (${approx.city})` : 'Yaklaşık (İnternet)';
+        applyLiveCoords(approx.lat, approx.lng, label, enableShare);
+        showToast(`GPS erişilemedi. İnternet üzerinden yaklaşık konum alındı (${approx.city || 'IP'}). Daha kesin konum için Telefon Ayarları → Konum → Her zaman izin ver seç.`, 'info');
+        return;
+      }
+
+      showToast('Konum alınamadı. Lütfen telefonun Konum ayarını açıp izin ver.', 'error');
     }
 
     async function requestNotificationPermission() {
@@ -2032,13 +2208,300 @@
       reshuffleInfiniteDeck();
     }
 
+    // ===========================
+    // TRUE INFINITE LIVE CATALOG (Anime + Film + Dizi + Animasyon)
+    // ===========================
+    const SEEN_MEDIA_KEY = 'darling_seen_media_v1';
+    let seenMediaIds = new Set();
+    try {
+      const arr = JSON.parse(localStorage.getItem(SEEN_MEDIA_KEY) || '[]');
+      if (Array.isArray(arr)) seenMediaIds = new Set(arr.slice(-1500));
+    } catch (e) {}
+
+    function markMediaSeen(id) {
+      if (!id) return;
+      seenMediaIds.add(String(id));
+      try {
+        localStorage.setItem(SEEN_MEDIA_KEY, JSON.stringify(Array.from(seenMediaIds).slice(-1500)));
+      } catch (e) {}
+    }
+
+    const MOVIE_SEARCH_TERMS = [
+      'romance', 'sci-fi', 'thriller', 'drama', 'comedy', 'adventure',
+      'mystery', 'fantasy', 'action', 'love', 'space', 'crime',
+      'music', 'classic', 'history', 'dream', 'paris', 'tokyo',
+      'london', 'summer', 'night', 'heart', 'time', 'journey'
+    ];
+    const ANIMATION_SEARCH_TERMS = [
+      'pixar', 'animation', 'dreamworks', 'disney', 'ghibli', 'animated adventure', 'family animation'
+    ];
+    const ANIME_SORTS = ['POPULARITY_DESC', 'TRENDING_DESC', 'SCORE_DESC', 'FAVOURITES_DESC'];
+
+    const infiniteCursor = {
+      animePage: 1 + Math.floor(Math.random() * 8),
+      animeSortIdx: 0,
+      seriesPage: Math.floor(Math.random() * 12),
+      movieTermIdx: Math.floor(Math.random() * MOVIE_SEARCH_TERMS.length),
+      animPage: 1 + Math.floor(Math.random() * 5),
+      animTermIdx: 0,
+      loading: false,
+      liveAnimePool: [],
+      liveFilmPool: [],
+      liveAnimPool: []
+    };
+
+    function stripHtmlTags(raw) {
+      return String(raw || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+    }
+
+    async function fetchMoreAnimeLive() {
+      const sort = ANIME_SORTS[infiniteCursor.animeSortIdx % ANIME_SORTS.length];
+      const page = infiniteCursor.animePage++;
+      if (infiniteCursor.animePage > 45) {
+        infiniteCursor.animePage = 1;
+        infiniteCursor.animeSortIdx++;
+      }
+      const query = `query ($page: Int, $sort: [MediaSort]) {
+        Page(page: $page, perPage: 20) {
+          media(type: ANIME, isAdult: false, sort: $sort) {
+            id
+            title { english romaji }
+            seasonYear
+            genres
+            description(asHtml: false)
+            coverImage { extraLarge large }
+            averageScore
+          }
+        }
+      }`;
+      const r = await fetch('https://graphql.anilist.co', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ query, variables: { page, sort: [sort] } })
+      });
+      if (!r.ok) return [];
+      const d = await r.json();
+      const list = (d && d.data && d.data.Page && d.data.Page.media) || [];
+      return list
+        .filter(m => m && m.coverImage && (m.coverImage.extraLarge || m.coverImage.large))
+        .map(m => {
+          const title = (m.title && (m.title.english || m.title.romaji)) || 'Anime';
+          const img = m.coverImage.extraLarge || m.coverImage.large;
+          const id = 'al_' + m.id;
+          posterCache[id] = img;
+          const genre = (m.genres || []).slice(0, 2).join(' • ') || 'Anime';
+          const desc = stripHtmlTags(m.description || '').slice(0, 170) || `${genre} türünde popüler bir anime önerisi.`;
+          return {
+            id,
+            title,
+            category: 'anime',
+            tag: m.averageScore ? `${genre} • ${m.averageScore}/100` : genre,
+            year: m.seasonYear ? String(m.seasonYear) : '',
+            gradient: 'from-sky-900 via-indigo-900 to-rose-900',
+            desc,
+            image: img
+          };
+        });
+    }
+
+    async function fetchMoreSeriesLive() {
+      const page = infiniteCursor.seriesPage++;
+      if (infiniteCursor.seriesPage > 250) infiniteCursor.seriesPage = 0;
+      const r = await fetch(`https://api.tvmaze.com/shows?page=${page}`);
+      if (!r.ok) return [];
+      const list = await r.json();
+      if (!Array.isArray(list)) return [];
+      return shuffle(list)
+        .filter(sh => sh && sh.image && (sh.image.original || sh.image.medium))
+        .slice(0, 24)
+        .map(sh => {
+          const id = 'tvm_' + sh.id;
+          const img = sh.image.original || sh.image.medium;
+          posterCache[id] = img;
+          const genre = (sh.genres || []).slice(0, 2).join(' • ') || 'Dizi';
+          const rating = sh.rating && sh.rating.average ? ` • ${sh.rating.average}/10` : '';
+          const desc = stripHtmlTags(sh.summary || '').slice(0, 170) || `${genre} türünde dizi önerisi.`;
+          return {
+            id,
+            title: sh.name || 'Dizi',
+            category: 'film',
+            tag: `Dizi • ${genre}${rating}`,
+            year: sh.premiered ? String(sh.premiered).slice(0, 4) : '',
+            gradient: 'from-indigo-950 via-slate-900 to-rose-950',
+            desc,
+            image: img
+          };
+        });
+    }
+
+    async function fetchMoreMoviesLive() {
+      const term = MOVIE_SEARCH_TERMS[infiniteCursor.movieTermIdx % MOVIE_SEARCH_TERMS.length];
+      infiniteCursor.movieTermIdx++;
+      const offset = ((infiniteCursor.movieTermIdx * 17) % 100);
+      const r = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(term)}&media=movie&limit=25&offset=${offset}`);
+      if (!r.ok) return [];
+      const d = await r.json();
+      const list = (d && d.results) || [];
+      return list
+        .filter(mv => mv && mv.trackId && mv.trackName && mv.artworkUrl100)
+        .map(mv => {
+          const id = 'it_' + mv.trackId;
+          const img = mv.artworkUrl100.replace('100x100bb', '600x600bb');
+          posterCache[id] = img;
+          const genre = mv.primaryGenreName || 'Film';
+          const desc = stripHtmlTags(mv.longDescription || mv.shortDescription || '').slice(0, 170) || `${genre} türünde film önerisi.`;
+          return {
+            id,
+            title: mv.trackName,
+            category: 'film',
+            tag: `Film • ${genre}`,
+            year: mv.releaseDate ? String(mv.releaseDate).slice(0, 4) : '',
+            gradient: 'from-slate-900 via-zinc-900 to-rose-950',
+            desc,
+            image: img
+          };
+        });
+    }
+
+    async function fetchMoreAnimationsLive() {
+      const query = `query ($page: Int) {
+        Page(page: $page, perPage: 20) {
+          media(type: ANIME, format: MOVIE, isAdult: false, sort: [POPULARITY_DESC]) {
+            id
+            title { english romaji }
+            seasonYear
+            genres
+            description(asHtml: false)
+            coverImage { extraLarge large }
+            averageScore
+          }
+        }
+      }`;
+      const page = infiniteCursor.animPage++;
+      if (infiniteCursor.animPage > 35) infiniteCursor.animPage = 1;
+      const out = [];
+      try {
+        const r = await fetch('https://graphql.anilist.co', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify({ query, variables: { page } })
+        });
+        if (r.ok) {
+          const d = await r.json();
+          const list = (d && d.data && d.data.Page && d.data.Page.media) || [];
+          list.filter(m => m && m.coverImage && (m.coverImage.extraLarge || m.coverImage.large)).forEach(m => {
+            const id = 'alm_' + m.id;
+            const img = m.coverImage.extraLarge || m.coverImage.large;
+            posterCache[id] = img;
+            const genre = (m.genres || []).slice(0, 2).join(' • ') || 'Animasyon Film';
+            out.push({
+              id,
+              title: (m.title && (m.title.english || m.title.romaji)) || 'Animasyon',
+              category: 'animasyon',
+              tag: m.averageScore ? `${genre} • ${m.averageScore}/100` : genre,
+              year: m.seasonYear ? String(m.seasonYear) : '',
+              gradient: 'from-orange-950 via-purple-950 to-sky-950',
+              desc: stripHtmlTags(m.description || '').slice(0, 170) || `${genre} türünde animasyon filmi.`,
+              image: img
+            });
+          });
+        }
+      } catch (e) {}
+      try {
+        const term = ANIMATION_SEARCH_TERMS[infiniteCursor.animTermIdx % ANIMATION_SEARCH_TERMS.length];
+        infiniteCursor.animTermIdx++;
+        const r2 = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(term)}&media=movie&limit=12`);
+        if (r2.ok) {
+          const d2 = await r2.json();
+          ((d2 && d2.results) || []).filter(mv => mv && mv.trackId && mv.artworkUrl100).forEach(mv => {
+            const id = 'ita_' + mv.trackId;
+            const img = mv.artworkUrl100.replace('100x100bb', '600x600bb');
+            posterCache[id] = img;
+            out.push({
+              id,
+              title: mv.trackName,
+              category: 'animasyon',
+              tag: `Animasyon • ${mv.primaryGenreName || 'Aile'}`,
+              year: mv.releaseDate ? String(mv.releaseDate).slice(0, 4) : '',
+              gradient: 'from-amber-900 via-sky-900 to-rose-900',
+              desc: stripHtmlTags(mv.longDescription || mv.shortDescription || '').slice(0, 170) || 'Eğlenceli animasyon filmi önerisi.',
+              image: img
+            });
+          });
+        }
+      } catch (e) {}
+      return out;
+    }
+
+    function appendUniqueToDeck(items) {
+      const existingIds = new Set(currentDeck.map(x => x.id));
+      const fresh = items.filter(it => {
+        if (!it || !it.id || existingIds.has(it.id)) return false;
+        if (it.category !== 'yemek' && !it.image) return false;
+        if (seenMediaIds.has(it.id)) return false;
+        existingIds.add(it.id);
+        return true;
+      });
+      if (fresh.length) {
+        currentDeck.push(...shuffle(fresh));
+        savePosterCache();
+        return true;
+      }
+      return false;
+    }
+
+    async function ensureInfiniteDeck(forceRender = false) {
+      if (infiniteCursor.loading) return;
+      if (currentDeck.length >= 6 && !forceRender) return;
+      if (currentSwipeCategory === 'yemek') return;
+
+      infiniteCursor.loading = true;
+      try {
+        let fetched = [];
+        if (currentSwipeCategory === 'anime') {
+          fetched = await fetchMoreAnimeLive().catch(() => []);
+        } else if (currentSwipeCategory === 'film') {
+          const [mvs, srs] = await Promise.all([
+            fetchMoreMoviesLive().catch(() => []),
+            fetchMoreSeriesLive().catch(() => [])
+          ]);
+          fetched = [...mvs, ...srs];
+        } else if (currentSwipeCategory === 'animasyon') {
+          fetched = await fetchMoreAnimationsLive().catch(() => []);
+        } else {
+          // 'all' mixes live anime + movies + series + animations seamlessly
+          const [an, mv, sr] = await Promise.all([
+            fetchMoreAnimeLive().catch(() => []),
+            fetchMoreMoviesLive().catch(() => []),
+            fetchMoreSeriesLive().catch(() => [])
+          ]);
+          fetched = [...an.slice(0, 10), ...mv.slice(0, 8), ...sr.slice(0, 8)];
+        }
+
+        const added = appendUniqueToDeck(fetched);
+        // If every item on that page was already seen, grab the next page automatically once
+        if (!added && fetched.length > 0) {
+          seenMediaIds.clear();
+          appendUniqueToDeck(fetched);
+        }
+        if (forceRender || added) {
+          renderSwipeDeck();
+        }
+      } finally {
+        infiniteCursor.loading = false;
+      }
+    }
+
     function reshuffleInfiniteDeck() {
       const venues = getScopedVenues().map(v => ({ ...v, category: 'yemek', gradient: 'from-emerald-950 via-zinc-900 to-zinc-950', year: v.city }));
       const combined = [...MEDIA_POOL, ...(venues.length ? venues : VENUE_POOL.map(v => ({ ...v, category: 'yemek', gradient: 'from-emerald-950 via-zinc-900 to-zinc-950', year: v.city })))];
       const filtered = currentSwipeCategory === 'all' ? combined : combined.filter(i => i.category === currentSwipeCategory);
       currentDeck = shuffle(filtered);
       document.getElementById('swipe-region-indicator').textContent = `${state.city} • ${SCOPE_LABELS[state.scope] || 'İl sınırları'}`;
-      renderSwipeDeck(); renderMatches();
+      renderSwipeDeck();
+      renderMatches();
+      // Immediately fetch live unique items with real images in background
+      ensureInfiniteDeck(true);
     }
 
     const POSTER_CACHE_KEY = 'darling_media_posters_v1';
@@ -2053,18 +2516,80 @@
       return String(title || '').replace(/\s*\([^)]*\)\s*/g, ' ').trim();
     }
 
+    function getFallbackPosterDataUrl(item) {
+      const palette = {
+        film: ['#312e81', '#881337', '#f43f5e', 'FİLM / DİZİ'],
+        anime: ['#0c4a6e', '#581c87', '#38bdf8', 'ANİME'],
+        animasyon: ['#7c2d12', '#1e3a8a', '#fb923c', 'ANİMASYON'],
+        yemek: ['#064e3b', '#18181b', '#34d399', 'MEKAN']
+      };
+      const [c1, c2, accent, label] = palette[item.category] || palette.film;
+      const safe = str => String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      const shortTitle = safe((item.title || '').slice(0, 34));
+      const year = safe(item.year || '');
+      const tag = safe(item.tag || label);
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500">
+        <defs>
+          <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="${c1}"/>
+            <stop offset="100%" stop-color="${c2}"/>
+          </linearGradient>
+          <radialGradient id="glow" cx="75%" cy="25%" r="55%">
+            <stop offset="0%" stop-color="${accent}" stop-opacity="0.45"/>
+            <stop offset="100%" stop-color="${accent}" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <rect width="800" height="500" fill="url(#bg)"/>
+        <rect width="800" height="500" fill="url(#glow)"/>
+        <circle cx="650" cy="130" r="95" fill="none" stroke="${accent}" stroke-opacity="0.35" stroke-width="2"/>
+        <circle cx="650" cy="130" r="62" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="1.5"/>
+        <polygon points="638,104 638,156 680,130" fill="#ffffff" fill-opacity="0.72"/>
+        <text x="52" y="108" fill="#ffffff" fill-opacity="0.65" font-family="Inter,Arial,sans-serif" font-size="20" font-weight="700" letter-spacing="4">${label}</text>
+        <text x="52" y="348" fill="#ffffff" font-family="Inter,Arial,sans-serif" font-size="44" font-weight="800">${shortTitle}</text>
+        <text x="52" y="396" fill="${accent}" font-family="Inter,Arial,sans-serif" font-size="24" font-weight="600">${tag}${year ? ' • ' + year : ''}</text>
+      </svg>`;
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    async function fetchWikiPoster(title) {
+      if (!title) return null;
+      const r = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, '_'))}`);
+      if (!r.ok) return null;
+      const d = await r.json();
+      return (d && ((d.originalimage && d.originalimage.source) || (d.thumbnail && d.thumbnail.source))) || null;
+    }
+
+    async function fetchAniListPoster(title) {
+      const r = await fetch('https://graphql.anilist.co', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({
+          query: 'query ($s: String) { Media(search: $s, type: ANIME) { coverImage { extraLarge large } } }',
+          variables: { s: title }
+        })
+      });
+      if (!r.ok) return null;
+      const d = await r.json();
+      const ci = d && d.data && d.data.Media && d.data.Media.coverImage;
+      return (ci && (ci.extraLarge || ci.large)) || null;
+    }
+
     async function fetchMediaPosterUrl(item) {
-      if (!item || !item.id || item.category === 'food') return null;
+      if (!item || !item.id || item.category === 'food' || item.category === 'yemek') return null;
       if (posterCache[item.id]) return posterCache[item.id];
       const q = cleanMediaQuery(item.title);
       try {
         if (item.category === 'anime') {
+          const ani = await fetchAniListPoster(q).catch(() => null);
+          if (ani) { posterCache[item.id] = ani; savePosterCache(); return ani; }
           const r = await fetch(`https://api.jikan.moe/v4/anime?q=${encodeURIComponent(q)}&limit=1`);
           if (r.ok) {
             const d = await r.json();
             const img = d && d.data && d.data[0] && d.data[0].images && (d.data[0].images.jpg?.large_image_url || d.data[0].images.jpg?.image_url);
             if (img) { posterCache[item.id] = img; savePosterCache(); return img; }
           }
+          const wikiA = await fetchWikiPoster(item.wikiTitle || q).catch(() => null);
+          if (wikiA) { posterCache[item.id] = wikiA; savePosterCache(); return wikiA; }
         } else {
           const isSeries = /dizi|sitcom|seri/i.test(item.tag || '');
           if (isSeries) {
@@ -2084,6 +2609,8 @@
               posterCache[item.id] = hi; savePosterCache(); return hi;
             }
           }
+          const wikiM = await fetchWikiPoster(item.wikiTitle || q).catch(() => null);
+          if (wikiM) { posterCache[item.id] = wikiM; savePosterCache(); return wikiM; }
           const r3 = await fetch(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(q)}`);
           if (r3.ok) {
             const d3 = await r3.json();
@@ -2095,6 +2622,16 @@
       return null;
     }
 
+    let __postersPreloaded = false;
+    function preloadAllMediaPosters() {
+      if (__postersPreloaded) return;
+      __postersPreloaded = true;
+      const missing = MEDIA_POOL.filter(it => !posterCache[it.id]);
+      missing.forEach((it, idx) => {
+        setTimeout(() => { fetchMediaPosterUrl(it).catch(() => {}); }, idx * 250);
+      });
+    }
+
     function renderSwipeDeck() {
       const box = document.getElementById('swipe-deck-container');
       if (currentDeck.length < 2) reshuffleInfiniteDeck(); // TRUE INFINITE DECK!
@@ -2103,7 +2640,8 @@
 
       box.innerHTML = vis.map((item, idx) => {
         const isTop = idx === vis.length - 1;
-        const cachedImg = item.image || posterCache[item.id] || '';
+        const isMedia = item.category !== 'yemek' && item.category !== 'food';
+        const cachedImg = item.image || posterCache[item.id] || (isMedia ? getFallbackPosterDataUrl(item) : '');
         return `
           <div ${isTop ? 'id="top-swipe-card"' : ''} class="swipe-card absolute inset-0 rounded-2xl border border-zinc-800 overflow-hidden flex flex-col justify-between bg-[#111113] shadow-2xl ${isTop ? 'cursor-grab z-10' : 'scale-[0.96] translate-y-2 opacity-60 z-0'}">
             <div class="h-56 w-full bg-gradient-to-br ${item.gradient || 'from-zinc-800 to-black'} p-5 flex flex-col justify-between relative overflow-hidden">
@@ -2129,8 +2667,9 @@
       const top = document.getElementById('top-swipe-card'); if (top) bindCardDrag(top);
 
       // Hydrate real posters for visible cards & preload next card in background
-      currentDeck.slice(0, 3).forEach(item => {
-        if (!item || item.category === 'food' || item.image || posterCache[item.id]) return;
+      preloadAllMediaPosters();
+      currentDeck.slice(0, 4).forEach(item => {
+        if (!item || item.category === 'food' || item.category === 'yemek' || item.image || posterCache[item.id]) return;
         fetchMediaPosterUrl(item).then(url => {
           if (!url) return;
           const imgEl = box.querySelector(`img[data-poster-id="${item.id}"]`);
@@ -2157,9 +2696,11 @@
       const card = document.getElementById('top-swipe-card');
       if (card) { card.style.transform = `translateX(${dir === 'right' ? 380 : -380}px) rotate(${dir === 'right' ? 16 : -16}deg)`; card.style.opacity = '0'; }
       setTimeout(() => {
+        if (item && item.id) markMediaSeen(item.id);
         currentDeck.shift();
+        if (currentDeck.length < 6) ensureInfiniteDeck(false);
         if (dir === 'right' && Math.random() < 0.6) {
-          if (!state.matches.some(m => m.title === item.title)) { state.matches.unshift({ title: item.title, tag: item.tag }); saveState(); }
+          if (!state.matches.some(m => m.title === item.title)) { state.matches.unshift({ id: item.id, title: item.title, tag: item.tag, category: item.category, year: item.year, image: item.image || posterCache[item.id] || '' }); saveState(); }
           document.getElementById('match-item-title').textContent = item.title;
           document.getElementById('match-item-meta').textContent = item.tag;
           document.getElementById('match-overlay').classList.remove('hidden');
@@ -2173,7 +2714,12 @@
     function renderMatches() {
       document.getElementById('match-count-badge').textContent = `${state.matches.length} eşleşme`;
       document.getElementById('matches-list').innerHTML = state.matches.length
-        ? state.matches.map(m => `<div class="p-3 rounded-xl bg-zinc-950 border border-zinc-800/80 flex justify-between text-xs"><span class="font-medium text-white">${m.title}</span><span class="text-rose-400">${m.tag}</span></div>`).join('')
+        ? state.matches.map(m => {
+            const mediaRef = MEDIA_POOL.find(x => x.id === m.id || x.title === m.title);
+            const img = m.image || (mediaRef && posterCache[mediaRef.id]) || (mediaRef ? getFallbackPosterDataUrl(mediaRef) : '');
+            const thumb = img ? `<img src="${img}" alt="${m.title}" class="w-10 h-10 rounded-lg object-cover border border-zinc-800 shrink-0" />` : '';
+            return `<div class="p-2.5 rounded-xl bg-zinc-950 border border-zinc-800/80 flex items-center gap-3 text-xs">${thumb}<div class="min-w-0 flex-1"><div class="font-medium text-white truncate">${m.title}</div><div class="text-[11px] text-rose-400 truncate">${m.tag}</div></div></div>`;
+          }).join('')
         : `<div class="text-xs text-zinc-500">Sağa kaydırarak eşleşmeleri topla!</div>`;
     }
 
