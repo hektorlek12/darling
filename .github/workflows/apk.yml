@@ -30,8 +30,12 @@ jobs:
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
             mkdir -p ~/.android
-            echo "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
-            echo "Pinned debug.keystore restored — SHA-1 will stay identical across builds."
+            if printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -di > ~/.android/debug.keystore 2>/dev/null && [ -s ~/.android/debug.keystore ]; then
+              echo "Pinned debug.keystore restored — SHA-1 will stay identical across builds."
+            else
+              rm -f ~/.android/debug.keystore
+              echo "::warning::ANDROID_DEBUG_KEYSTORE_BASE64 could not be decoded; continuing with default debug keystore."
+            fi
           else
             echo "::warning::ANDROID_DEBUG_KEYSTORE_BASE64 secret is not set. A random debug keystore will be generated, so SHA-1 changes every build!"
           fi
