@@ -3092,6 +3092,7 @@
       document.getElementById('settings-district').value = state.district || 'Adapazarı';
       document.getElementById('settings-scope').value = state.scope || 'city';
       document.getElementById('my-pair-code').textContent = me.pairCode;
+      registerMyPairCode();
       document.getElementById('settings-my-name').value = me.name;
       document.getElementById('settings-partner-name').value = partner ? `${partner.name} (${partner.email})` : 'Eşleşmedi';
       document.getElementById('settings-start-date').value = me.startDate || '2026-04-24';
@@ -3102,17 +3103,103 @@
     }
     function updatePhotoRetentionSetting() { state.photoRetentionDays = Number(document.getElementById('settings-photo-retention').value); saveState(); renderSettings(); showToast('Saklama süresi güncellendi.', 'success'); }
     function copyPairCode() { navigator.clipboard?.writeText(document.getElementById('my-pair-code').textContent).catch(() => {}); showToast('Kod kopyalandı!', 'success'); }
-    function pairWithPartner(e) {
-      e.preventDefault(); const code = document.getElementById('partner-code-input').value.trim().toUpperCase();
-      const me = currentUser(); const f = state.users.find(u => u.pairCode === code && u.email !== me.email);
-      if (!f) { showToast('Kod bulunamadı.', 'error'); return; }
-      me.partnerEmail = f.email; f.partnerEmail = me.email; saveState(); renderSettings(); renderHome(); showToast(`${f.name} ile eşleştiniz!`, 'success');
+    function supabaseApiHeaders(extra = {}) {
+      return {
+        'apikey': SUPABASE_PUBLISHABLE_KEY,
+        ...(SUPABASE_PUBLISHABLE_KEY.startsWith('sb_publishable_') ? {} : { 'Authorization': `Bearer ${SUPABASE_PUBLISHABLE_KEY}` }),
+        ...extra
+      };
+    }
+
+    async function registerMyPairCode() {
+      const me = currentUser();
+      if (!me || !me.pairCode || !me.email) return;
+      try {
+        await fetch(`${SUPABASE_URL}/rest/v1/pair_codes?on_conflict=pair_code`, {
+          method: 'POST',
+          headers: supabaseApiHeaders({
+            'Content-Type': 'application/json',
+            'Prefer': 'resolution=merge-duplicates'
+          }),
+          body: JSON.stringify({
+            pair_code: String(me.pairCode).trim().toUpperCase(),
+            email: me.email,
+            name: me.name || me.email.split('@')[0],
+            updated_at: new Date().toISOString()
+          })
+        });
+      } catch (e) {}
+    }
+
+    async function pairWithPartner(e) {
+      e.preventDefault();
+      const raw = document.getElementById('partner-code-input').value || '';
+      const code = raw.replace(/\s+/g, '').toUpperCase();
+      const me = currentUser();
+      if (!me) return;
+      if (!code) { showToast('Lütfen eşleşme kodunu yaz.', 'error'); return; }
+      if (String(me.pairCode || '').replace(/\s+/g, '').toUpperCase() === code) {
+        showToast('Kendi kodunla eşleşemezsin.', 'error');
+        return;
+      }
+
+      // 1. Check shared Supabase pair_codes table (works across two separate phones!)
+      let found = null;
+      try {
+        const resp = await fetch(
+          `${SUPABASE_URL}/rest/v1/pair_codes?pair_code=eq.${encodeURIComponent(code)}&select=pair_code,email,name`,
+          { headers: supabaseApiHeaders() }
+        );
+        if (resp.ok) {
+          const rows = await resp.json();
+          if (Array.isArray(rows) && rows.length > 0 && rows[0].email && rows[0].email !== me.email) {
+            found = { pairCode: rows[0].pair_code, email: rows[0].email, name: rows[0].name || rows[0].email.split('@')[0] };
+          }
+        }
+      } catch (err) {}
+
+      // 2. Fallback to local state.users
+      if (!found) {
+        const local = state.users.find(u => String(u.pairCode || '').replace(/\s+/g, '').toUpperCase() === code && u.email !== me.email);
+        if (local) found = local;
+      }
+
+      if (!found) {
+        showToast('Kod bulunamadı. Karşı taraf uygulamayı bir kez açıp güncellesin.', 'error');
+        return;
+      }
+
+      let partnerObj = state.users.find(u => u.email.toLowerCase() === found.email.toLowerCase());
+      if (!partnerObj) {
+        partnerObj = {
+          id: 'p_' + Date.now(),
+          name: found.name,
+          email: found.email,
+          password: '',
+          role: 'user',
+          status: 'active',
+          pairCode: found.pairCode,
+          partnerEmail: me.email,
+          startDate: me.startDate || new Date().toISOString().split('T')[0],
+          myMood: 'Çevrimiçi'
+        };
+        state.users.push(partnerObj);
+      } else {
+        partnerObj.name = found.name || partnerObj.name;
+        partnerObj.partnerEmail = me.email;
+      }
+
+      me.partnerEmail = partnerObj.email;
+      saveState();
+      renderSettings();
+      renderHome();
+      showToast(`${partnerObj.name} ile eşleştiniz!`, 'success');
     }
     function saveRelationshipSettings(e) {
       e.preventDefault(); const me = currentUser();
       me.name = document.getElementById('settings-my-name').value.trim() || me.name;
       me.startDate = document.getElementById('settings-start-date').value;
-      saveState(); renderHome(); showToast('Profil kaydedildi.', 'success');
+      saveState(); registerMyPairCode(); renderHome(); showToast('Profil kaydedildi.', 'success');
     }
 
     // ===========================
