@@ -993,8 +993,66 @@
       spotifyPollTimer = setInterval(fetchCurrentlyPlayingSpotify, 12000);
     }
 
+    const GOOGLE_WEB_CLIENT_ID = '165895168608-l8jaonn4sj7hav80tjlg5bof2v5vikso.apps.googleusercontent.com';
+
     async function handleGoogleSignIn() {
       if (!sb) { showToast('Supabase bağlantısı yok.', 'error'); return; }
+
+      // Native Android APK: open Google account picker sheet directly INSIDE the app (no browser!)
+      const isNative = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+      const googlePlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.GoogleAuth;
+      if (isNative && googlePlugin) {
+        try {
+          if (typeof googlePlugin.initialize === 'function') {
+            await googlePlugin.initialize({
+              clientId: GOOGLE_WEB_CLIENT_ID,
+              scopes: ['profile', 'email'],
+              grantOfflineAccess: true
+            });
+          }
+          const gUser = await googlePlugin.signIn();
+          const idToken = gUser && gUser.authentication && gUser.authentication.idToken;
+          if (!idToken) {
+            showToast('Google idToken alınamadı.', 'error');
+            return;
+          }
+          const { data, error } = await sb.auth.signInWithIdToken({
+            provider: 'google',
+            token: idToken
+          });
+          if (error) {
+            showToast('Supabase Google girişi reddedildi: ' + error.message, 'error');
+            return;
+          }
+          const email = (data.user && data.user.email) || gUser.email;
+          const name = (data.user && data.user.user_metadata && data.user.user_metadata.full_name) || gUser.name || email.split('@')[0];
+          let existing = state.users.find(u => u.email.toLowerCase() === email.toLowerCase());
+          if (!existing) {
+            existing = {
+              id: data.user ? data.user.id : ('u' + Date.now()),
+              name,
+              email,
+              password: '',
+              role: 'user',
+              status: 'active',
+              pairCode: 'DRL-' + Math.floor(1000 + Math.random() * 9000),
+              partnerEmail: null,
+              startDate: new Date().toISOString().split('T')[0],
+              myMood: 'Mutlu'
+            };
+            state.users.push(existing);
+          }
+          state.currentUserEmail = existing.email;
+          saveState();
+          enterApp();
+          showToast(`Hoş geldin, ${existing.name}!`, 'success');
+        } catch (err) {
+          showToast('Google girişi iptal edildi veya hata oluştu.', 'error');
+        }
+        return;
+      }
+
+      // Standard web browser fallback
       try {
         const { error } = await sb.auth.signInWithOAuth({
           provider: 'google',
