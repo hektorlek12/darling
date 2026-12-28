@@ -908,7 +908,13 @@
           code_challenge: challenge,
           scope: SPOTIFY_SCOPES
         });
-        window.location.href = 'https://accounts.spotify.com/authorize?' + params.toString();
+        const authUrl = 'https://accounts.spotify.com/authorize?' + params.toString();
+        if (isNativeCapacitorApp()) {
+          window.open(authUrl, '_system');
+          showToast('Spotify onayı tarayıcıda açıldı. Onaylayınca otomatik dönecek.', 'info');
+        } else {
+          window.location.href = authUrl;
+        }
       } catch (err) {
         showToast('Spotify bağlantısı başlatılamadı.', 'error');
       }
@@ -918,7 +924,11 @@
       if (!code) return;
       let verifier = null;
       try { verifier = localStorage.getItem('darling_spotify_verifier'); } catch (e) {}
-      if (!verifier) return;
+      if (!verifier) {
+        showToast('Spotify doğrulama anahtarı bulunamadı. Tekrar dene.', 'error');
+        return;
+      }
+      showToast('Spotify bağlantısı tamamlanıyor...', 'info');
       try {
         const resp = await fetch('https://accounts.spotify.com/api/token', {
           method: 'POST',
@@ -941,7 +951,7 @@
           showToast('Spotify bağlandı! Çalan şarkı okunuyor.', 'success');
           startSpotifyPolling();
         } else {
-          showToast('Spotify yetkisi tamamlanamadı.', 'error');
+          showToast('Spotify hatası: ' + (data.error_description || data.error || 'Yetki alınamadı'), 'error');
         }
       } catch (e) {
         showToast('Spotify token alınamadı.', 'error');
@@ -960,8 +970,10 @@
     }
 
     function registerNativeSpotifyListener() {
+      if (window.__darlingSpotifyListenerReady) return;
       const appPlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
       if (!isNativeCapacitorApp() || !appPlugin) return;
+      window.__darlingSpotifyListenerReady = true;
       try {
         appPlugin.addListener('appUrlOpen', (ev) => {
           if (ev && ev.url) parseSpotifyDeepLink(ev.url);
@@ -1048,7 +1060,7 @@
             await googlePlugin.initialize({
               clientId: GOOGLE_WEB_CLIENT_ID,
               scopes: ['profile', 'email'],
-              grantOfflineAccess: true
+              grantOfflineAccess: false
             });
           }
           const gUser = await googlePlugin.signIn();
@@ -1083,12 +1095,17 @@
             };
             state.users.push(existing);
           }
+          await loadStateFromCloud(data.user);
+          if (!state.users.some(u => u.email.toLowerCase() === email.toLowerCase())) {
+            state.users.push(existing);
+          }
           state.currentUserEmail = existing.email;
           saveState();
           enterApp();
           showToast(`Hoş geldin, ${existing.name}!`, 'success');
         } catch (err) {
-          showToast('Google girişi iptal edildi veya hata oluştu.', 'error');
+          const detail = (err && (err.message || err.error || err.code)) ? `${err.code ? '[' + err.code + '] ' : ''}${err.message || err.error}` : String(err || 'Bilinmeyen hata');
+          showToast('Google giriş hatası: ' + detail, 'error');
         }
         return;
       }
@@ -1275,6 +1292,41 @@
       return JSON.parse(JSON.stringify(DEFAULT_STATE));
     }
 
+    let __cloudSyncTimer = null;
+    let __cloudUserId = null;
+
+    async function syncStateToCloud(snapshot) {
+      if (!sb || !__cloudUserId) return;
+      try {
+        const email = state.currentUserEmail || '';
+        await sb.from('user_app_state').upsert({
+          user_id: __cloudUserId,
+          email,
+          data: snapshot,
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'user_id' });
+      } catch (e) {}
+    }
+
+    async function loadStateFromCloud(userObj) {
+      if (!sb || !userObj || !userObj.id) return false;
+      __cloudUserId = userObj.id;
+      try {
+        const { data, error } = await sb
+          .from('user_app_state')
+          .select('data')
+          .eq('user_id', userObj.id)
+          .maybeSingle();
+        if (!error && data && data.data && typeof data.data === 'object') {
+          state = Object.assign({}, DEFAULT_STATE, data.data);
+          state.currentUserEmail = (userObj.email || state.currentUserEmail || '').toLowerCase();
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+          return true;
+        }
+      } catch (e) {}
+      return false;
+    }
+
     function saveState() {
       try {
         const clone = JSON.parse(JSON.stringify(state));
@@ -1286,6 +1338,10 @@
           clone.nudges = (clone.nudges || []).filter(n => (n.type !== 'photo' && n.type !== 'drawing') || !n.createdAt || n.createdAt >= cutoff);
         }
         localStorage.setItem(STORAGE_KEY, JSON.stringify(clone));
+        if (__cloudUserId && sb) {
+          if (__cloudSyncTimer) clearTimeout(__cloudSyncTimer);
+          __cloudSyncTimer = setTimeout(() => syncStateToCloud(clone), 800);
+        }
       } catch (e) {}
     }
 
@@ -1330,12 +1386,40 @@
       lucide.createIcons();
     }
 
-    function handleLogin(e) {
+    async function handleLogin(e) {
       e.preventDefault();
       const email = document.getElementById('login-email').value.trim().toLowerCase();
       const password = document.getElementById('login-password').value;
-      const user = state.users.find(u => u.email.toLowerCase() === email && u.password === password);
       const err = document.getElementById('login-error');
+      err.classList.add('hidden');
+
+      if (sb) {
+        try {
+          const { data, error } = await sb.auth.signInWithPassword({ email, password });
+          if (!error && data && data.user) {
+            await loadStateFromCloud(data.user);
+            let existing = state.users.find(u => u.email.toLowerCase() === email);
+            if (!existing) {
+              const nm = (data.user.user_metadata && data.user.user_metadata.name) || email.split('@')[0];
+              existing = { id: data.user.id, name: nm, email, password: '', role: 'user', status: 'active', pairCode: 'DRL-' + Math.floor(1000 + Math.random() * 9000), partnerEmail: null, startDate: new Date().toISOString().split('T')[0], myMood: 'Mutlu' };
+              state.users.push(existing);
+            }
+            if (existing.status === 'suspended') { err.textContent = 'Bu hesap askıya alınmış.'; err.classList.remove('hidden'); return; }
+            state.currentUserEmail = existing.email;
+            saveState();
+            enterApp();
+            showToast(`Hoş geldin, ${existing.name}! Verilerin buluttan yüklendi.`, 'success');
+            return;
+          }
+          if (error && !state.users.some(u => u.email.toLowerCase() === email && u.password === password)) {
+            err.textContent = error.message || 'E-posta veya şifre hatalı.';
+            err.classList.remove('hidden');
+            return;
+          }
+        } catch (ex) {}
+      }
+
+      const user = state.users.find(u => u.email.toLowerCase() === email && u.password === password);
       if (!user) { err.textContent = 'E-posta veya şifre hatalı.'; err.classList.remove('hidden'); return; }
       if (user.status === 'suspended') { err.textContent = 'Bu hesap askıya alınmış.'; err.classList.remove('hidden'); return; }
       state.currentUserEmail = user.email;
@@ -1344,24 +1428,47 @@
       showToast(`Hoş geldin, ${user.name}!`, 'success');
     }
 
-    function handleRegister(e) {
+    async function handleRegister(e) {
       e.preventDefault();
       const name = document.getElementById('reg-name').value.trim();
       const email = document.getElementById('reg-email').value.trim().toLowerCase();
       const pass = document.getElementById('reg-password').value;
       const confirm = document.getElementById('reg-password-confirm').value;
       const err = document.getElementById('reg-error');
+      err.classList.add('hidden');
       if (pass !== confirm) { err.textContent = 'Şifreler eşleşmiyor.'; err.classList.remove('hidden'); return; }
-      if (state.users.some(u => u.email.toLowerCase() === email)) { err.textContent = 'Bu e-posta zaten kayıtlı.'; err.classList.remove('hidden'); return; }
-      const newUser = { id: 'u' + Date.now(), name, email, password: pass, role: 'user', status: 'active', pairCode: 'DRL-' + Math.floor(1000 + Math.random() * 9000), partnerEmail: null, startDate: new Date().toISOString().split('T')[0], myMood: 'Mutlu' };
-      state.users.push(newUser);
-      state.currentUserEmail = newUser.email;
+
+      let cloudUser = null;
+      if (sb) {
+        try {
+          const { data, error } = await sb.auth.signUp({ email, password: pass, options: { data: { name } } });
+          if (error && !String(error.message).toLowerCase().includes('already')) {
+            err.textContent = error.message;
+            err.classList.remove('hidden');
+            return;
+          }
+          if (data && data.user) {
+            cloudUser = data.user;
+            __cloudUserId = data.user.id;
+          }
+        } catch (ex) {}
+      }
+
+      let existing = state.users.find(u => u.email.toLowerCase() === email);
+      if (!existing) {
+        existing = { id: (cloudUser && cloudUser.id) || ('u' + Date.now()), name, email, password: pass, role: 'user', status: 'active', pairCode: 'DRL-' + Math.floor(1000 + Math.random() * 9000), partnerEmail: null, startDate: new Date().toISOString().split('T')[0], myMood: 'Mutlu' };
+        state.users.push(existing);
+      }
+      state.currentUserEmail = existing.email;
       saveState();
+      if (__cloudUserId) syncStateToCloud(state);
       enterApp();
-      showToast('Hesabın oluşturuldu!', 'success');
+      showToast(__cloudUserId ? 'Hesabın oluşturuldu ve buluta kaydedildi!' : 'Hesabın oluşturuldu!', 'success');
     }
 
-    function logout() {
+    async function logout() {
+      if (sb) { try { await sb.auth.signOut(); } catch (e) {} }
+      __cloudUserId = null;
       state.currentUserEmail = null;
       saveState();
       document.getElementById('app-shell').classList.add('hidden');
@@ -2086,10 +2193,23 @@
     function saveDev(e) { e.preventDefault(); state.devices.unshift({ id: 'd' + Date.now(), name: document.getElementById('d-n').value.trim(), user: document.getElementById('d-u').value.trim(), ip: document.getElementById('d-i').value.trim(), lastSeen: 'Yeni', rule: document.getElementById('d-r').value }); saveState(); closeModal(); renderAdmin(); }
 
     window.addEventListener('resize', () => { initDrawCanvas(); mapInstance?.invalidateSize(); });
-    document.addEventListener('DOMContentLoaded', () => {
+    document.addEventListener('DOMContentLoaded', async () => {
       lucide.createIcons();
       handleSpotifyCallback();
       try { if (localStorage.getItem('darling_spotify_token')) startSpotifyPolling(); } catch (e) {}
+      if (sb) {
+        try {
+          const { data } = await sb.auth.getSession();
+          if (data && data.session && data.session.user) {
+            await loadStateFromCloud(data.session.user);
+            if (!state.currentUserEmail) state.currentUserEmail = data.session.user.email.toLowerCase();
+            if (!state.users.some(u => u.email.toLowerCase() === state.currentUserEmail)) {
+              const nm = (data.session.user.user_metadata && data.session.user.user_metadata.name) || state.currentUserEmail.split('@')[0];
+              state.users.push({ id: data.session.user.id, name: nm, email: state.currentUserEmail, password: '', role: 'user', status: 'active', pairCode: 'DRL-' + Math.floor(1000 + Math.random() * 9000), partnerEmail: null, startDate: new Date().toISOString().split('T')[0], myMood: 'Mutlu' });
+            }
+          }
+        } catch (e) {}
+      }
       if (state.currentUserEmail && currentUser()) enterApp();
     });
   </script>
