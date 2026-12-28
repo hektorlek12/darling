@@ -174,7 +174,7 @@ public class DarlingWidgetProvider extends AppWidgetProvider {
                 conn.setDoOutput(true);
                 conn.setRequestProperty("Content-Type", "application/json");
                 conn.setRequestProperty("apikey", SUPABASE_KEY);
-                conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_KEY);
+                if (!SUPABASE_KEY.startsWith("sb_publishable_")) conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_KEY);
                 conn.setConnectTimeout(4000);
                 conn.setReadTimeout(4000);
 
@@ -195,10 +195,10 @@ public class DarlingWidgetProvider extends AppWidgetProvider {
                 if (code >= 200 && code < 300) {
                     fetchLatestFromSupabaseSync(appCtx, silent ? "Sessiz ✓" : "Gönderildi ✓");
                 } else {
-                    updateWidgetUi(appCtx, "Kaydedildi", localLines, null, true);
+                    updateWidgetUi(appCtx, "Hata " + code, localLines, null, true);
                 }
             } catch (Exception e) {
-                updateWidgetUi(appCtx, "Kaydedildi", localLines, null, true);
+                updateWidgetUi(appCtx, "Ağ hatası", localLines, null, true);
             } finally {
                 if (onDone != null) {
                     try { onDone.run(); } catch (Exception ignored) {}
@@ -230,14 +230,14 @@ public class DarlingWidgetProvider extends AppWidgetProvider {
             HttpURLConnection conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("GET");
             conn.setRequestProperty("apikey", SUPABASE_KEY);
-            conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_KEY);
+            if (!SUPABASE_KEY.startsWith("sb_publishable_")) conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_KEY);
             conn.setConnectTimeout(4000);
             conn.setReadTimeout(4000);
 
             int code = conn.getResponseCode();
             if (code < 200 || code >= 300) {
                 conn.disconnect();
-                updateWidgetUi(appCtx, "Bağlantı yok", null, null, true);
+                updateWidgetUi(appCtx, "Hata " + code, null, null, true);
                 return;
             }
 
