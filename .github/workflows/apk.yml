@@ -308,6 +308,38 @@ jobs:
                   open(mp, "w", encoding="utf-8").write(m)
           PY
 
+      - name: Force Permanent Keystore in Gradle signingConfigs
+        run: |
+          python3 - << 'PY'
+          import os, re
+          gp = "android/app/build.gradle"
+          ks_abs = os.path.abspath("firebase/darling-debug.keystore")
+          if not os.path.exists(ks_abs):
+              raise SystemExit("ERROR: firebase/darling-debug.keystore not found at " + ks_abs)
+          g = open(gp, "r", encoding="utf-8").read()
+          if "darling-debug.keystore" not in g:
+              block = (
+                  "\nandroid {\n"
+                  "    signingConfigs {\n"
+                  "        debug {\n"
+                  f"            storeFile file('{ks_abs}')\n"
+                  "            storePassword 'android'\n"
+                  "            keyAlias 'androiddebugkey'\n"
+                  "            keyPassword 'android'\n"
+                  "        }\n"
+                  "    }\n"
+                  "    buildTypes {\n"
+                  "        debug {\n"
+                  "            signingConfig signingConfigs.debug\n"
+                  "        }\n"
+                  "    }\n"
+                  "}\n"
+              )
+              g = g + block
+              open(gp, "w", encoding="utf-8").write(g)
+              print("FORCED signingConfigs.debug ->", ks_abs)
+          PY
+
       - name: Sync Capacitor
         run: npx cap sync android
 
@@ -328,9 +360,16 @@ jobs:
             echo "VERIFIED COMPILED: $FOUND"
           done
 
-      - name: Print APK SHA-1 and SHA-256 Fingerprints
+      - name: Print & Verify APK SHA-1 Fingerprint
         run: |
-          keytool -printcert -jarfile android/app/build/outputs/apk/debug/app-debug.apk | grep -E "SHA1:|SHA256:|Owner:" || true
+          OUT=$(keytool -printcert -jarfile android/app/build/outputs/apk/debug/app-debug.apk | grep -E "SHA1:|SHA256:|Owner:")
+          echo "$OUT"
+          EXPECTED="EF:CB:22:76:5F:5C:06:EE:83:1F:F6:29:36:18:45:B6:92:B2:DF:7B"
+          if ! echo "$OUT" | grep -q "$EXPECTED"; then
+            echo "::error::APK SHA-1 mismatch! Expected $EXPECTED"
+            exit 1
+          fi
+          echo "VERIFIED PERMANENT SHA-1 MATCH: $EXPECTED"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
