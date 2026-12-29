@@ -9,9 +9,9 @@ document.addEventListener('DOMContentLoaded', () => {
   if (music) music.id = 'k-music';
   const nav = document.querySelector('.nav-btn-mob[data-tab="map"]')?.parentElement;
   if (nav) {
-    nav.classList.add('k-nav');
+    nav.classList.add('k-nav'); nav.style.gridTemplateColumns = 'repeat(5,1fr)';
     const home = nav.querySelector('[data-tab="home"]'); home.lastChild.textContent = ' Biz';
-    const b = document.createElement('button'); b.className = home.className.replace('active', ''); b.textContent = '♫ Müzik';
+    const b = document.createElement('button'); b.className = home.className.replace('active', ''); b.innerHTML = '<span style="font-size:16px;line-height:16px">♫</span>Müzik';
     b.onclick = () => { navigate('home'); $('k-music')?.scrollIntoView({ behavior:'smooth', block:'start' }); };
     nav.querySelector('[data-tab="map"]').after(b);
   }
