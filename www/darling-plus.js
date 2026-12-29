@@ -17,14 +17,16 @@ function join() {
   if (live || !sb || !hasKey()) return;
   live = sb.channel('couple-' + coupleKey()).on('broadcast', { event:'m' }, ({ payload:p }) => {
     if (p.t === 'like') theirLike(p.item);
+    if (p.t === 'hello') sendStat();
     if (p.t === 'hello') Object.values(likes('dl_mine')).forEach(item => send({ t:'like', item }));
+    if (p.t === 'st') { pStat = scrub({ bat:p.bat, mood:p.mood }); neo(); }
     if (p.t === 'loc') { state.partnerLive = p.off ? null : { lat:+p.lat, lng:+p.lng, at:Date.now() }; renderHome(); renderLiveLocMarker(); }
     if (p.t === 'music') applyMusic(p);
     if (p.t === 'nudge') appendCloudNudgeRow(p.row, true);
     if (p.t === 'item' && ['memories','capsules','coupons'].includes(p.list) && !state[p.list].some(x => x.id === p.item.id)) {
       state[p.list].unshift(scrub(p.item)); saveState(); renderCapsules(); renderCoupons(); if (mapInstance) renderMemoryMarkers();
     }
-  }).subscribe(st => { if (st === 'SUBSCRIBED') { send({ t:'hello' }); Object.values(likes('dl_mine')).forEach(item => send({ t:'like', item })); } });
+  }).subscribe(st => { if (st === 'SUBSCRIBED') { send({ t:'hello' }); sendStat(); Object.values(likes('dl_mine')).forEach(item => send({ t:'like', item })); } });
 }
 const _start = startNudgesSync; startNudgesSync = () => { bridgeKey(); join(); _start(); };
 
@@ -158,4 +160,39 @@ function theirLike(i) {
   i = scrub(i); keep('dl_theirs', i);
   if (likes('dl_mine')[i.id] && !state.matches.some(m => m.id === i.id)) { state.matches.unshift(i); saveState(); renderMatches(); showToast('Eşleştiniz: ' + i.title, 'success'); }
 }
-if (!window.Capacitor && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+if ('serviceWorker' in navigator && location.protocol === 'https:' && location.hostname !== 'localhost') navigator.serviceWorker.register('sw.js');
+
+// Onaylanan neon ana ekran düzeni (eski kartlar altında aynen durur)
+let pStat = {};
+document.addEventListener('DOMContentLoaded', () => {
+  const home = document.getElementById('view-home'); if (!home) return;
+  home.insertAdjacentHTML('afterbegin', `<div id="neo"><h1>darling</h1><div id="neo-photo" class="nbox p">Sevgilinin son fotoğrafı</div><div class="ngrid">${[['km','Mesafe','c'],['bat','Pili','l'],['day','Birlikte','p'],['mood','Modu','c']].map(([i,t,c]) => `<div class="nbox ${c}"><small>${t}</small><b id="neo-${i}">–</b></div>`).join('')}</div><div id="neo-song" class="nbox l"></div><div class="ngrid"><button id="neo-heart" class="nbtn">Kalp gönder</button><button id="neo-write" class="nbtn alt">Yaz</button></div></div>`);
+  const input = document.getElementById('custom-nudge-input');
+  document.getElementById('neo-heart').onclick = () => { input.value = '❤️ Kalp atışı'; input.form.requestSubmit(); };
+  document.getElementById('neo-write').onclick = () => { input.scrollIntoView({ block:'center', behavior:'smooth' }); input.focus({ preventScroll:true }); };
+  const names = { home:'Biz', map:'Harita', wheel:'Keşfet', coupons:'Anılar', settings:'Profil' };
+  document.querySelectorAll('[data-tab]').forEach(b => {
+    const n = names[b.dataset.tab]; if (!n) return;
+    const icon = b.querySelector('i,svg'); b.textContent = ''; if (icon) b.append(icon); b.append(n);
+    b.toggleAttribute('data-on', b.dataset.tab === 'home');
+  });
+  neo();
+});
+function neo() {
+  const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+  const a = state.myLiveCoords, b = state.partnerLive;
+  set('neo-km', a && b ? (L.latLng(a.lat,a.lng).distanceTo([b.lat,b.lng]) / 1000).toFixed(1) + ' km' : '–');
+  set('neo-bat', pStat.bat != null ? '%' + pStat.bat : '–');
+  set('neo-mood', pStat.mood || '–');
+  const d = document.getElementById('days-together-badge')?.textContent.match(/\d+/); set('neo-day', d ? d[0] + ' gün' : '–');
+  set('neo-song', (document.getElementById('now-playing-title')?.textContent || 'Parça seç') + ' · birlikte');
+  const img = (state.nudges || []).find(n => /^(https:|data:image)/.test(n.imageUrl || ''))?.imageUrl;
+  const box = document.getElementById('neo-photo'); if (box && img) { box.style.backgroundImage = `url("${img}")`; box.textContent = ''; }
+}
+const _home2 = renderHome; renderHome = () => { _home2(); neo(); };
+const _nav = navigate; navigate = (...a) => { const r = _nav(...a); document.querySelectorAll('[data-tab]').forEach(b => b.toggleAttribute('data-on', b.dataset.tab === a[0])); return r; };
+async function sendStat() {
+  const bat = await navigator.getBattery?.().then(x => Math.round(x.level * 100)).catch(() => null);
+  send({ t:'st', bat, mood:state.myMood || document.getElementById('my-mood-select')?.value });
+}
+setInterval(sendStat, 30000);
