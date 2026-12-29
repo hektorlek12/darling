@@ -18,7 +18,25 @@ const NeonLayer = L.GridLayer.extend({
           g.lineWidth = name === 'transportation' && /motorway|trunk|primary|secondary/.test(ft.properties.class) ? width * 2 : width; g.stroke();
         }
       };
-      draw('water', null, 0, '#173049'); draw('park', null, 0, '#1D3530'); draw('transportation', '#3A3357', 7);
+      draw('water', null, 0, '#082A3A'); draw('park', null, 0, '#0C2420');
+      // Uzaktan yalnızca ana yollar; yakınlaştıkça ara sokaklar
+      const roads = t.layers.transportation, kk = roads ? size * f / roads.extent : 0;
+      for (const [re, color, width, minZ] of [[/^minor$/, '#2A2745', 2, 15], [/^(secondary|tertiary)$/, '#5A2E8C', 3, 13], [/^primary$/, '#B14DFF', 3, 10], [/^(motorway|trunk)$/, '#FF2E93', 3, 0]]) {
+        if (!roads || c.z < minZ) continue;
+        g.strokeStyle = color; g.lineWidth = width; g.lineCap = 'round'; g.beginPath();
+        for (let i = 0; i < roads.length; i++) {
+          const ft = roads.feature(i); if (!re.test(ft.properties.class)) continue;
+          ft.loadGeometry().forEach(r => r.forEach((q, n) => g[n ? 'lineTo' : 'moveTo'](q.x * kk - (c.x - x * f) * size, q.y * kk - (c.y - y * f) * size)));
+        }
+        g.stroke();
+      }
+      const places = t.layers.place;
+      for (let i = 0; places && i < places.length; i++) {
+        const ft = places.feature(i), pr = ft.properties; if (!(c.z < 10 ? /^city$/ : /^(city|town)$/).test(pr.class)) continue;
+        const q = ft.loadGeometry()[0][0], k = size * f / places.extent;
+        g.font = '600 24px sans-serif'; g.fillStyle = '#E8EAF2'; g.textAlign = 'center';
+        g.fillText(pr.name, q.x * k - (c.x - x * f) * size, q.y * k - (c.y - y * f) * size);
+      }
       done(null, el);
     }).catch(e => done(e, el));
     return el;

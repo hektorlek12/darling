@@ -14,7 +14,13 @@ document.addEventListener('DOMContentLoaded', () => {
   const km = () => { const a = state.myLiveCoords, b = state.partnerLive; return a && b ? (L.latLng(a.lat,a.lng).distanceTo([b.lat,b.lng]) / 1000).toFixed(1) + ' km' : '– km'; };
   const days = () => (txt('days-together-badge')?.match(/\d+/)?.[0] || '0') + ' gün';
   const card = () => typeof currentDeck !== 'undefined' ? currentDeck[0] : null;
+  const last = () => (state.nudges || [])[0];
   const DATA = {
+    '247 gündür birlikte':() => days().replace(' gün','') + ' gündür birlikte',
+    'Çevrimiçi · pil %64 · 2,4 km':() => 'Pil ' + (pStat.bat != null ? '%' + pStat.bat : '–') + ' · ' + km(),
+    'Senkron · fark 0,3 sn':() => state.musicSynced ? 'Senkron açık' : 'Senkron kapalı',
+    'Sevgilim · az önce · İletildi, görüldü':() => last()?.sender || 'Henüz mesaj yok', 'Akşam kahve içelim mi?':() => last()?.text || 'İlk dokunuşu sen gönder',
+    'İkiniz de bağlı':() => state.musicSynced ? 'Senkron açık' : 'Senkron kapalı · dokun',
     '2,4 km':km, '%64':() => pStat.bat != null ? '%' + pStat.bat : '–', '247 gün':days, 'Mutlu':() => pStat.mood || '–',
     'Şarkı adı · birlikte':() => song() + ' · birlikte', 'Şarkı adı':song, 'Sanatçı':() => txt('now-playing-artist') || '',
     'Sevgilim':partner, 'Sevgilim · Serdivan':partner, '±8 m · 20 sn önce':() => state.partnerLive ? km() + ' · ' + Math.round((Date.now() - state.partnerLive.at) / 1000) + ' sn önce' : 'Konum bekleniyor',
@@ -23,6 +29,8 @@ document.addEventListener('DOMContentLoaded', () => {
     'Spotify: Bağlı':() => 'Spotify: ' + (localStorage.getItem('darling_spotify_token') ? 'Bağlı' : 'Bağla')
   };
   const ACT = {
+    'Kalp atışı':() => nudge('❤️ Kalp atışı'), 'Özledim':() => nudge('Seni özledim'), 'Sarıl':() => nudge('🤗 Sarıldım'), 'Mesaj yaz':() => { const t = prompt('Mesajın'); if (t) nudge(t); },
+    'Fotoğraf':() => $('widget-photo-input').click(), 'Çizim':() => old('home', () => document.querySelector('#view-home canvas')?.scrollIntoView({ block:'center' })),
     'Kalp gönder':() => nudge('❤️ Kalp atışı'), 'Yaz':() => { const t = prompt('Mesajın'); if (t) nudge(t); },
     'Biz':() => show('biz'), 'Harita':() => show('harita'), 'Müzik':() => show('muzik'), 'Anılar':() => show(cur === 'harita' ? 'anilar' : 'anilar'), 'Keşfet':() => show('kesfet'),
     'İkimiz':() => { const p = [state.myLiveCoords, state.partnerLive].filter(Boolean).map(c => [c.lat,c.lng]); if (p.length) mapInstance.fitBounds(p, { padding:[60,60], maxZoom:15 }); },
@@ -38,10 +46,14 @@ document.addEventListener('DOMContentLoaded', () => {
   function show(name) {
     cur = name; const map = $('memories-map'), home = $('nx-home-of-map');
     if (home && map) home.after(map);
-    root.innerHTML = SCREENS[name]; root.hidden = false; binds = [];
+    const neon = +(localStorage.getItem('nx_neon') ?? 1); root.dataset.neon = neon;
+    root.innerHTML = SCREENS[name];
+    if (name === 'profil') { const b = document.createElement('button'); b.className = 'nx-neon'; b.textContent = 'Neon: ' + ['Kapalı','Az','Parlak'][neon]; b.onclick = () => { localStorage.setItem('nx_neon', (neon + 1) % 3); show(name); }; root.firstElementChild.lastElementChild.before(b); } root.hidden = false; binds = [];
     const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     while (walk.nextNode()) { const n = walk.currentNode, f = DATA[n.textContent.trim()]; if (f) binds.push([n, f]); }
     root.querySelectorAll('button').forEach(b => { const a = ACT[b.textContent.trim()]; if (a) b.onclick = a; });
+    if (name === 'muzik') { const r = [...root.querySelectorAll('div')].find(e => e.textContent === 'Duraklatma ve ileri sarma da eşitlenir'); if (r) r.parentElement.parentElement.parentElement.onclick = () => { state.musicSynced = !state.musicSynced; localStorage.setItem('dl_sync', state.musicSynced ? 'on' : 'off'); saveState(); refresh(); };
+      if (!localStorage.getItem('darling_spotify_token')) { const b = document.createElement('button'); b.className = 'nx-neon'; b.textContent = 'Spotify’ı bağla'; b.onclick = () => $('spotify-connect-btn').click(); root.firstElementChild.lastElementChild.before(b); } }
     if (name === 'biz' || name === 'profil') root.firstElementChild.insertAdjacentHTML('afterbegin', `<button id="nx-gear">${name === 'biz' ? '⚙' : '‹'}</button>`);
     if ($('nx-gear')) $('nx-gear').onclick = () => show(name === 'biz' ? 'profil' : 'biz');
     if (name === 'harita') mountMap();
@@ -57,7 +69,7 @@ document.addEventListener('DOMContentLoaded', () => {
       map.style.setProperty('height', h + 'px', 'important'); map.style.setProperty('min-height', '0', 'important'); map.style.setProperty('--glow', g / 100); mapInstance?.invalidateSize();
     };
     $('nx-h').value = localStorage.getItem('nx_h') || 340; $('nx-g').value = localStorage.getItem('nx_g') || 90;
-    $('nx-h').oninput = $('nx-g').oninput = apply; setTimeout(apply, 200);
+    $('nx-h').oninput = $('nx-g').oninput = apply; setTimeout(() => { apply(); const c = state.myLiveCoords || state.partnerLive; mapInstance?.setView(c ? [c.lat, c.lng] : mapInstance.getCenter(), c ? 16 : 15); }, 250);
   }
   function refresh() {
     binds.forEach(([n, f]) => { const v = String(f()); if (n.textContent !== v) n.textContent = v; });
