@@ -1,0 +1,420 @@
+name: Build Darling APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Restore Pinned Debug Keystore (Permanent SHA-1)
+        run: |
+          mkdir -p ~/.android
+          cat << 'B64EOF' | tr -d '[:space:]' | base64 -d > ~/.android/debug.keystore
+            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
+          B64EOF
+          keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep -E "SHA1:|SHA256:"
+
+      - name: Prepare www folder
+        run: |
+          mkdir -p www
+          if [ -f index.html ]; then cp index.html www/index.html; fi
+          if [ -f manifest.json ]; then cp manifest.json www/manifest.json; fi
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Create Android project
+        run: |
+          if [ ! -f android/gradlew ]; then
+            rm -rf android
+            npx cap add android
+          fi
+          if [ -f firebase/google-services.json ]; then
+            cp firebase/google-services.json android/app/google-services.json
+          elif [ -f google-services.json ]; then
+            cp google-services.json android/app/google-services.json
+          fi
+
+      - name: Generate Darling Heart Icon
+        run: |
+          python3 -m pip install -q pillow
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          python3 - << 'PY'
+          import math, os
+          from PIL import Image, ImageDraw
+          def draw_heart_icon(size):
+              img = Image.new("RGBA", (size, size), (9, 9, 11, 255))
+              draw = ImageDraw.Draw(img)
+              pts = []
+              scale = size * 0.022
+              cx, cy = size / 2.0, size * 0.48
+              for i in range(360):
+                  t = math.radians(i)
+                  x = 16 * math.sin(t) ** 3
+                  y = -(13 * math.cos(t) - 5 * math.cos(2*t) - 2 * math.cos(3*t) - math.cos(4*t))
+                  pts.append((cx + x * scale, cy + y * scale))
+              draw.polygon(pts, fill=(244, 63, 94, 255))
+              return img
+          for folder, sz in {"mipmap-mdpi":48,"mipmap-hdpi":72,"mipmap-xhdpi":96,"mipmap-xxhdpi":144,"mipmap-xxxhdpi":192}.items():
+              d = f"android/app/src/main/res/{folder}"
+              os.makedirs(d, exist_ok=True)
+              icon = draw_heart_icon(sz)
+              icon.save(f"{d}/ic_launcher.png")
+              icon.save(f"{d}/ic_launcher_round.png")
+          PY
+
+      - name: Install Android Widget & Permissions
+        run: |
+          if [ -d android-widget ]; then
+            mkdir -p android/app/src/main/java/com/darling/app
+            mkdir -p android/app/src/main/res/layout
+            mkdir -p android/app/src/main/res/drawable
+            mkdir -p android/app/src/main/res/xml
+            mkdir -p android/app/src/main/res/values
+            rm -f android/app/src/main/java/com/darling/app/*.kt
+            cp android-widget/*.java android/app/src/main/java/com/darling/app/
+            cp android-widget/darling_widget.xml android/app/src/main/res/layout/
+            cp android-widget/darling_widget_bg.xml android/app/src/main/res/drawable/
+            cp android-widget/darling_widget_btn.xml android/app/src/main/res/drawable/
+            cp android-widget/darling_widget_info.xml android/app/src/main/res/xml/
+            if [ -f android-widget/darling_widget_styles.xml ]; then
+              cp android-widget/darling_widget_styles.xml android/app/src/main/res/values/
+            fi
+            for xf in android/app/src/main/res/layout/*.xml android/app/src/main/res/drawable/*.xml android/app/src/main/res/xml/*.xml android/app/src/main/res/values/darling_widget_styles.xml; do
+              if [ -f "$xf" ]; then
+                python3 -c "import sys; p=sys.argv[1]; t=open(p,encoding='utf-8').read().lstrip(); open(p,'w',encoding='utf-8').write(t)" "$xf"
+              fi
+            done
+          fi
+          python3 - << 'PY'
+          mp = "android/app/src/main/AndroidManifest.xml"
+          s = open(mp, "r", encoding="utf-8").read()
+          perms = [
+              '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />',
+              '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
+              '<uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />',
+              '<uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />',
+              '<uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />',
+              '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
+              '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />',
+              '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
+          ]
+          for p in perms:
+              if p not in s:
+                  s = s.replace("<application", p + "\n    <application", 1)
+          widget_xml = (
+              '<receiver android:name=".DarlingWidgetProvider" android:exported="true">\n'
+              '    <intent-filter>\n'
+              '        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />\n'
+              '        <action android:name="com.darling.app.ACTION_NUDGE" />\n'
+              '        <action android:name="com.darling.app.ACTION_REFRESH" />\n'
+              '        <action android:name="com.darling.app.ACTION_NOOP" />\n'
+              '    </intent-filter>\n'
+              '    <meta-data android:name="android.appwidget.provider" android:resource="@xml/darling_widget_info" />\n'
+              '</receiver>\n'
+              '<activity android:name=".DarlingQuickPopupActivity" android:exported="false" '
+              'android:taskAffinity="com.darling.app.widgetpopup" android:excludeFromRecents="true" '
+              'android:noHistory="true" android:finishOnTaskLaunch="true" android:autoRemoveFromRecents="true" '
+              'android:launchMode="singleInstance" '
+              'android:theme="@style/Theme.Darling.QuickPopup" />'
+          )
+          spotify_filter = (
+              '            <intent-filter>\n'
+              '                <action android:name="android.intent.action.VIEW" />\n'
+              '                <category android:name="android.intent.category.DEFAULT" />\n'
+              '                <category android:name="android.intent.category.BROWSABLE" />\n'
+              '                <data android:scheme="darling" android:host="spotify-callback" />\n'
+              '            </intent-filter>\n'
+          )
+          if 'android:scheme="darling"' not in s and "</activity>" in s:
+              s = s.replace("</activity>", spotify_filter + "        </activity>", 1)
+          if "DarlingWidgetProvider" not in s:
+              s = s.replace("</application>", widget_xml + "\n    </application>", 1)
+          open(mp, "w", encoding="utf-8").write(s)
+          PY
+
+      - name: Configure Google Auth strings.xml
+        run: |
+          python3 - << 'PY'
+          sp = "android/app/src/main/res/values/strings.xml"
+          s = open(sp, "r", encoding="utf-8").read()
+          entry = '    <string name="server_client_id">582371015414-4b8c9tva85oo5m3kmtlgbn4ra2nvtqug.apps.googleusercontent.com</string>'
+          if 'name="server_client_id"' not in s:
+              s = s.replace("</resources>", entry + "\n</resources>", 1)
+          open(sp, "w", encoding="utf-8").write(s)
+          PY
+
+      - name: Wire Native Location Prompt Bridge
+        run: |
+          python3 - << 'PY'
+          import os
+          gp = "android/app/build.gradle"
+          if os.path.exists(gp):
+              g = open(gp, "r", encoding="utf-8").read()
+              dep = "implementation 'com.google.android.gms:play-services-location:21.3.0'"
+              if "play-services-location" not in g and "dependencies {" in g:
+                  g = g.replace("dependencies {", "dependencies {\n    " + dep, 1)
+                  open(gp, "w", encoding="utf-8").write(g)
+
+          # Remove .kt duplicate if present so pure-Java version always compiles cleanly
+          kt_old = "android/app/src/main/java/com/darling/app/DarlingLocationHelper.kt"
+          if os.path.exists(kt_old):
+              os.remove(kt_old)
+
+          os.makedirs("android/app/src/main/java/com/darling/app", exist_ok=True)
+          helper_java = """package com.darling.app;
+
+          import android.app.Activity;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.IntentSender;
+          import android.location.LocationManager;
+          import android.os.Build;
+          import android.provider.Settings;
+          import android.webkit.JavascriptInterface;
+          import android.webkit.WebView;
+          import com.google.android.gms.common.api.ResolvableApiException;
+          import com.google.android.gms.location.LocationRequest;
+          import com.google.android.gms.location.LocationServices;
+          import com.google.android.gms.location.LocationSettingsRequest;
+          import com.google.android.gms.location.Priority;
+
+          public class DarlingLocationHelper {
+              public static final int REQ_ENABLE_LOCATION = 9401;
+              private final Activity activity;
+
+              public DarlingLocationHelper(Activity activity) {
+                  this.activity = activity;
+              }
+
+              public static void attach(Activity activity, WebView webView) {
+                  if (webView == null) return;
+                  try {
+                      webView.addJavascriptInterface(new DarlingLocationHelper(activity), "DarlingLocation");
+                  } catch (Exception ignored) {}
+              }
+
+              @JavascriptInterface
+              public boolean isLocationEnabled() {
+                  try {
+                      LocationManager lm = (LocationManager) activity.getSystemService(Context.LOCATION_SERVICE);
+                      if (lm == null) return false;
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                          return lm.isLocationEnabled();
+                      }
+                      return lm.isProviderEnabled(LocationManager.GPS_PROVIDER)
+                          || lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER);
+                  } catch (Exception e) {
+                      return false;
+                  }
+              }
+
+              @JavascriptInterface
+              public void promptEnableLocation() {
+                  activity.runOnUiThread(() -> {
+                      try {
+                          LocationRequest req = new LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 10000L)
+                              .setMinUpdateIntervalMillis(5000L)
+                              .build();
+                          LocationSettingsRequest settingsReq = new LocationSettingsRequest.Builder()
+                              .addLocationRequest(req)
+                              .setAlwaysShow(true)
+                              .build();
+                          LocationServices.getSettingsClient(activity)
+                              .checkLocationSettings(settingsReq)
+                              .addOnFailureListener(ex -> {
+                                  if (ex instanceof ResolvableApiException) {
+                                      try {
+                                          ((ResolvableApiException) ex).startResolutionForResult(activity, REQ_ENABLE_LOCATION);
+                                      } catch (IntentSender.SendIntentException se) {
+                                          openLocationSettingsInternal();
+                                      }
+                                  } else {
+                                      openLocationSettingsInternal();
+                                  }
+                              });
+                      } catch (Exception e) {
+                          openLocationSettingsInternal();
+                      }
+                  });
+              }
+
+              @JavascriptInterface
+              public void openLocationSettings() {
+                  activity.runOnUiThread(this::openLocationSettingsInternal);
+              }
+
+              @JavascriptInterface
+              public void setCoupleKey(String k) {
+                  activity.getSharedPreferences("darling_couple", 0).edit().putString("key", k).apply();
+              }
+
+              private void openLocationSettingsInternal() {
+                  try {
+                      Intent intent = new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS);
+                      intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                      activity.startActivity(intent);
+                  } catch (Exception ignored) {}
+              }
+          }
+          """
+          open("android/app/src/main/java/com/darling/app/DarlingLocationHelper.java", "w", encoding="utf-8").write(helper_java)
+
+          mp = "android/app/src/main/java/com/darling/app/MainActivity.java"
+          if os.path.exists(mp):
+              m = open(mp, "r", encoding="utf-8").read()
+              if "DarlingLocationHelper" not in m:
+                  if "import android.os.Bundle;" not in m:
+                      m = m.replace("import com.getcapacitor.BridgeActivity;", "import android.os.Bundle;\nimport com.getcapacitor.BridgeActivity;", 1)
+                  if "onCreate(" in m:
+                      m = m.replace(
+                          "super.onCreate(savedInstanceState);",
+                          "super.onCreate(savedInstanceState);\n        if (this.bridge != null) { DarlingLocationHelper.attach(this, this.bridge.getWebView()); }",
+                          1
+                      )
+                  else:
+                      insert = (
+                          "\n    @Override\n"
+                          "    public void onCreate(Bundle savedInstanceState) {\n"
+                          "        super.onCreate(savedInstanceState);\n"
+                          "        if (this.bridge != null) { DarlingLocationHelper.attach(this, this.bridge.getWebView()); }\n"
+                          "    }\n"
+                      )
+                      idx = m.rfind("}")
+                      if idx != -1:
+                          m = m[:idx] + insert + m[idx:]
+                  open(mp, "w", encoding="utf-8").write(m)
+          PY
+
+      - name: Force Permanent Keystore in Gradle signingConfigs
+        run: |
+          python3 - << 'PY'
+          import os, re
+          gp = "android/app/build.gradle"
+          ks_abs = os.path.expanduser("~/.android/debug.keystore")
+          if not os.path.exists(ks_abs):
+              raise SystemExit("ERROR: No debug keystore found!")
+          g = open(gp, "r", encoding="utf-8").read()
+          if "darling-debug.keystore" not in g:
+              block = (
+                  "\nandroid {\n"
+                  "    signingConfigs {\n"
+                  "        debug {\n"
+                  f"            storeFile file('{ks_abs}')\n"
+                  "            storePassword 'android'\n"
+                  "            keyAlias 'androiddebugkey'\n"
+                  "            keyPassword 'android'\n"
+                  "        }\n"
+                  "    }\n"
+                  "    buildTypes {\n"
+                  "        debug {\n"
+                  "            signingConfig signingConfigs.debug\n"
+                  "        }\n"
+                  "    }\n"
+                  "}\n"
+              )
+              g = g + block
+              open(gp, "w", encoding="utf-8").write(g)
+              print("FORCED signingConfigs.debug ->", ks_abs)
+          PY
+
+      - name: Sync Capacitor
+        run: npx cap sync android
+
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Verify Widget & Location Classes Compiled
+        run: |
+          for cls in DarlingWidgetProvider DarlingQuickPopupActivity DarlingLocationHelper; do
+            FOUND=$(find android/app/build -name "${cls}.class" | head -n 1)
+            if [ -z "$FOUND" ]; then
+              echo "::error::MISSING compiled class: ${cls}.class"
+              exit 1
+            fi
+            echo "VERIFIED COMPILED: $FOUND"
+          done
+
+      - name: Print & Verify APK SHA-1 Fingerprint
+        run: |
+          OUT=$(keytool -printcert -jarfile android/app/build/outputs/apk/debug/app-debug.apk | grep -E "SHA1:|SHA256:|Owner:")
+          echo "$OUT"
+          EXPECTED="EF:CB:22:76:5F:5C:06:EE:83:1F:F6:29:36:18:45:B6:92:B2:DF:7B"
+          if ! echo "$OUT" | grep -q "$EXPECTED"; then
+            echo "::error::APK SHA-1 mismatch! Expected $EXPECTED"
+            exit 1
+          fi
+          echo "VERIFIED PERMANENT SHA-1 MATCH: $EXPECTED"
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: darling-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk

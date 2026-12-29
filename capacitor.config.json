@@ -1,0 +1,19 @@
+{
+  "appId": "com.darling.app",
+  "appName": "Darling",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "GoogleAuth": {
+      "scopes": [
+        "profile",
+        "email"
+      ],
+      "clientId": "582371015414-4b8c9tva85oo5m3kmtlgbn4ra2nvtqug.apps.googleusercontent.com",
+      "serverClientId": "582371015414-4b8c9tva85oo5m3kmtlgbn4ra2nvtqug.apps.googleusercontent.com",
+      "forceCodeForRefreshToken": false
+    }
+  }
+}
