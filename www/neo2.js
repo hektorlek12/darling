@@ -54,31 +54,17 @@ L.tileLayer = (url, o) => {
 const sp = (path, method) => fetch('https://api.spotify.com/v1/me/player/' + path, { method, headers:{ Authorization:'Bearer ' + localStorage.getItem('darling_spotify_token') } })
   .then(r => { if (!r.ok) showToast('Spotify komutu olmadı. Spotify açık mı?', 'error'); setTimeout(fetchCurrentlyPlayingSpotify, 700); });
 document.addEventListener('DOMContentLoaded', () => {
-  state.musicSynced = localStorage.getItem('dl_sync') !== 'off';
-  const home = document.getElementById('view-home'), neoBox = document.getElementById('neo'); if (!home || !neoBox) return;
-  const rest = document.createElement('div'); rest.hidden = true; rest.className = 'space-y-4';
-  while (neoBox.nextSibling) rest.append(neoBox.nextSibling);
-  neoBox.insertAdjacentHTML('beforeend', '<button id="neo-more" class="nbtn alt">Tüm özellikler</button>');
-  home.append(rest); document.getElementById('neo-more').onclick = () => { rest.hidden = !rest.hidden; };
-  home.insertAdjacentHTML('afterend', `<div id="mview" hidden><h1>Aynı anda</h1><div class="vinyl"></div><h2 id="m-title"></h2><p id="m-artist"></p><div class="m3"><button class="nbtn alt" id="m-prev">⏮</button><button class="nbtn" id="m-play">⏯</button><button class="nbtn alt" id="m-next">⏭</button></div><button class="nbtn alt" id="m-connect">Spotify’ı bağla</button><button class="nbox l" id="m-sync"></button></div>`);
-  const view = document.getElementById('mview'), $ = id => document.getElementById(id);
-  const paint = () => {
-    $('m-title').textContent = $('now-playing-title')?.textContent || ''; $('m-artist').textContent = $('now-playing-artist')?.textContent || '';
-    $('m-connect').hidden = !!localStorage.getItem('darling_spotify_token');
-    $('m-sync').textContent = state.musicSynced ? 'Senkron açık · ikiniz aynı şarkıdasınız' : 'Senkron kapalı · açmak için dokun';
-  };
-  setInterval(paint, 1000);
-  $('m-connect').onclick = () => $('spotify-connect-btn').click();
-  $('m-prev').onclick = () => sp('previous', 'POST'); $('m-next').onclick = () => sp('next', 'POST');
-  $('m-play').onclick = () => sp(state.activeSong?.isPlaying ? 'pause' : 'play', 'PUT');
-  $('m-sync').onclick = () => { state.musicSynced = !state.musicSynced; localStorage.setItem('dl_sync', state.musicSynced ? 'on' : 'off'); saveState(); paint(); };
   document.querySelectorAll('[onclick*="Jam"],[id*="jam"]').forEach(e => e.style.display = 'none');
-  const first = document.querySelector('nav [data-tab="map"]');
-  if (first) {
-    const b = first.cloneNode(false); b.removeAttribute('onclick'); b.dataset.tab = 'music'; b.textContent = '♫ Müzik'; first.after(b);
-    b.onclick = () => { navigate('home'); home.style.display = 'none'; view.hidden = false; document.querySelectorAll('[data-tab]').forEach(x => x.toggleAttribute('data-on', x === b)); paint(); };
+  const card = document.getElementById('now-playing-title')?.closest('.glass-card');
+  if (card) {
+    card.insertAdjacentHTML('beforeend', '<div class="m3"><button data-sp="previous">⏮ Önceki</button><button data-sp="toggle">⏯ Oynat / Dur</button><button data-sp="next">Sonraki ⏭</button></div>');
+    card.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { const k = b.dataset.sp; k === 'toggle' ? sp(state.activeSong?.isPlaying ? 'pause' : 'play', 'PUT') : sp(k, 'POST'); });
   }
-  const nav0 = navigate; navigate = (...a) => { view.hidden = true; home.style.display = ''; const r = nav0(...a); if (a[0] === 'map') setTimeout(() => mapInstance?.invalidateSize(), 250); return r; };
-  $('memories-map')?.insertAdjacentHTML('afterend', '<button id="neo-route" class="nbtn" style="width:100%;margin-top:14px">Sevgiline yol tarifi</button>');
-  $('neo-route') && ($('neo-route').onclick = () => { const p = state.partnerLive; if (!p) return showToast('Partner konumu henüz gelmedi.', 'error'); window.open(`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`, '_blank'); });
+  const map = document.getElementById('memories-map'); if (!map) return;
+  map.insertAdjacentHTML('afterend', '<p class="nx-hint">Anı eklemek için haritada bir noktaya dokun.</p><label class="nx-r">Harita boyu<input id="nx-h" type="range" min="240" max="560"></label><label class="nx-r">Neon<input id="nx-g" type="range" min="0" max="2"></label>');
+  const h = document.getElementById('nx-h'), g = document.getElementById('nx-g');
+  h.value = localStorage.getItem('nx_h') || 340; g.value = localStorage.getItem('nx_neon') ?? 1;
+  const apply = () => { localStorage.setItem('nx_h', h.value); localStorage.setItem('nx_neon', g.value); map.style.setProperty('height', h.value + 'px', 'important'); document.body.dataset.neon = g.value; if (typeof mapInstance !== 'undefined') mapInstance?.invalidateSize(); };
+  h.oninput = g.oninput = apply; apply();
+  const nav0 = navigate; navigate = (...a) => { const r = nav0(...a); if (a[0] === 'map') setTimeout(() => { mapInstance?.invalidateSize(); const c = state.myLiveCoords; if (c) mapInstance?.setView([c.lat, c.lng], 16); }, 300); return r; };
 });

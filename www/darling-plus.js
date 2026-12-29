@@ -164,20 +164,6 @@ if ('serviceWorker' in navigator && location.protocol === 'https:' && location.h
 
 // Onaylanan neon ana ekran düzeni (eski kartlar altında aynen durur)
 let pStat = {};
-document.addEventListener('DOMContentLoaded', () => {
-  const home = document.getElementById('view-home'); if (!home) return;
-  home.insertAdjacentHTML('afterbegin', `<div id="neo"><h1>darling</h1><div id="neo-photo" class="nbox p">Sevgilinin son fotoğrafı</div><div class="ngrid">${[['km','Mesafe','c'],['bat','Pili','l'],['day','Birlikte','p'],['mood','Modu','c']].map(([i,t,c]) => `<div class="nbox ${c}"><small>${t}</small><b id="neo-${i}">–</b></div>`).join('')}</div><div id="neo-song" class="nbox l"></div><div class="ngrid"><button id="neo-heart" class="nbtn">Kalp gönder</button><button id="neo-write" class="nbtn alt">Yaz</button></div></div>`);
-  const input = document.getElementById('custom-nudge-input');
-  document.getElementById('neo-heart').onclick = () => { input.value = '❤️ Kalp atışı'; input.form.requestSubmit(); };
-  document.getElementById('neo-write').onclick = () => { input.scrollIntoView({ block:'center', behavior:'smooth' }); input.focus({ preventScroll:true }); };
-  const names = { home:'Biz', map:'Harita', wheel:'Keşfet', coupons:'Anılar', settings:'Profil' };
-  document.querySelectorAll('[data-tab]').forEach(b => {
-    const n = names[b.dataset.tab]; if (!n) return;
-    const icon = b.querySelector('i,svg'); b.textContent = ''; if (icon) b.append(icon); b.append(n);
-    b.toggleAttribute('data-on', b.dataset.tab === 'home');
-  });
-  neo();
-});
 function neo() {
   const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
   const a = state.myLiveCoords, b = state.partnerLive;
@@ -196,3 +182,17 @@ async function sendStat() {
   send({ t:'st', bat, mood:state.myMood || document.getElementById('my-mood-select')?.value });
 }
 setInterval(sendStat, 30000);
+
+// Spotify: partnerden şarkı gelmediyse kendi çalanı göster; hata varsa nedenini söyle
+const _home3 = renderHome;
+renderHome = () => {
+  _home3(); const a = state.activeSong, t = document.getElementById('now-playing-title');
+  if (t && a?.title && !state.partnerSong?.title) { t.textContent = a.title; const r = document.getElementById('now-playing-artist'); if (r) r.textContent = a.artist; }
+};
+let warned = false;
+const _fetch2 = fetchCurrentlyPlayingSpotify;
+fetchCurrentlyPlayingSpotify = async () => {
+  await _fetch2(); const token = localStorage.getItem('darling_spotify_token'); if (warned || !token || state.activeSong?.trackUri) return;
+  const r = await fetch('https://api.spotify.com/v1/me/player/currently-playing', { headers:{ Authorization:'Bearer ' + token } }).catch(() => null);
+  if (r && !r.ok && r.status !== 401) { warned = true; showToast(r.status === 403 ? 'Spotify izin vermiyor (403): hesabı Spotify panelinde User Management’a ekle, Premium gerekir.' : 'Spotify hatası: ' + r.status, 'error'); }
+};
