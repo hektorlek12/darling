@@ -84,6 +84,14 @@ jobs:
           if [ -f index.html ]; then cp index.html www/index.html; fi
           if [ -f manifest.json ]; then cp manifest.json www/manifest.json; fi
 
+      - name: APK'yi GitHub Pages sitesine bağla
+        run: |
+          node -e '
+          const fs=require("fs"); const [o,r]=process.env.GITHUB_REPOSITORY.split("/"); const h=o.toLowerCase()+".github.io";
+          const c=JSON.parse(fs.readFileSync("capacitor.config.json"));
+          c.server={...c.server, url:"https://"+h+"/"+(r.toLowerCase()===h?"":r+"/"), errorPath:"index.html"};
+          fs.writeFileSync("capacitor.config.json", JSON.stringify(c,null,2)); console.log(c.server.url)'
+
       - name: Install dependencies
         run: npm install
 
