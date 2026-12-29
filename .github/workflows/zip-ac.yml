@@ -1,0 +1,25 @@
+name: Zip ac
+on:
+  push:
+    paths: ['*.zip']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+jobs:
+  ac:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          unzip -o darling-github.zip -x '.github/*'
+          rm darling-github.zip index.html manifest.json -f
+          git config user.name bot
+          git config user.email bot@users.noreply.github.com
+          git add -A
+          git commit -m "Zip acildi"
+          git push
+          gh workflow run pages.yml
+          gh workflow run build-apk.yml || true
+        env:
+          GH_TOKEN: ${{ github.token }}
