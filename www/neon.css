@@ -30,3 +30,9 @@ button:not([data-tab]):not(.nbtn):not(.nbox){border-radius:12px!important}
 #mview h1{font-size:28px;font-weight:700;text-align:left}#mview h2{font-size:22px;font-weight:700}
 .vinyl{width:240px;height:240px;margin:auto;border-radius:50%;background:radial-gradient(circle,#05060A 0 5%,#D6FF4B 6% 22%,#10131C 23% 55%,#26304A 56% 64%,#10131C 65%);box-shadow:0 0 0 3px var(--p),0 0 30px #FF5FD288}
 .m3{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:12px}
+#nx{position:fixed;inset:0;z-index:40;overflow-y:auto;background:#05060A}#nx[hidden]{display:none}
+#nx *{box-sizing:border-box}#nx h1{font-weight:700}#nx button{cursor:pointer}
+#nx-gear{position:absolute;right:20px;top:calc(env(safe-area-inset-top,0px) + 22px);width:44px;height:44px;color:#fff;font-size:22px}
+#nx>div{position:relative}#nx-back{position:fixed;left:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:45;background:#D6FF4B;color:#05060A;padding:10px 16px;border-radius:12px;font-weight:700}#nx-back[hidden]{display:none}
+#nx-map{flex:none}#nx-map #memories-map{width:100%}#memories-map .leaflet-tile-pane{filter:brightness(var(--glow,.9))}
+.nx-r{display:flex;gap:10px;align-items:center;font-size:12px;color:#8D96B0}.nx-r input{flex:1;accent-color:#D6FF4B}

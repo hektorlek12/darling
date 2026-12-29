@@ -13,14 +13,12 @@ const NeonLayer = L.GridLayer.extend({
         for (let i = 0; i < l.length; i++) {
           const ft = l.feature(i); g.beginPath();
           ft.loadGeometry().forEach(r => r.forEach((p, n) => g[n ? 'lineTo' : 'moveTo'](p.x * k - ox, p.y * k - oy)));
-          if (fill) { g.fillStyle = fill; g.fill(); }
-          const major = /motorway|trunk|primary|secondary/.test(ft.properties.class);
-          g.strokeStyle = name === 'transportation' && major ? '#FF5FD2' : color;
-          g.lineWidth = major ? width * 2 : width; g.shadowColor = g.strokeStyle; g.shadowBlur = 8; g.stroke();
+          if (fill) { g.fillStyle = fill; g.fill(); continue; }
+          g.strokeStyle = color; g.lineCap = 'round';
+          g.lineWidth = name === 'transportation' && /motorway|trunk|primary|secondary/.test(ft.properties.class) ? width * 2 : width; g.stroke();
         }
       };
-      draw('water', '#2B6CFF', 2, '#0B2340'); draw('park', '#D6FF4B', 1, '#10261F');
-      draw('building', '#26304A', 1); draw('transportation', '#4BE3FF', 2);
+      draw('water', null, 0, '#173049'); draw('park', null, 0, '#1D3530'); draw('transportation', '#3A3357', 7);
       done(null, el);
     }).catch(e => done(e, el));
     return el;
