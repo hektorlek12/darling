@@ -17,16 +17,17 @@ function join() {
   if (live || !sb || !hasKey()) return;
   live = sb.channel('couple-' + coupleKey()).on('broadcast', { event:'m' }, ({ payload:p }) => {
     if (p.t === 'like') theirLike(p.item);
-    if (p.t === 'hello') sendStat();
+    if (p.t === 'hello') { sendStat(); sendAvatar(); }
     if (p.t === 'hello') Object.values(likes('dl_mine')).forEach(item => send({ t:'like', item }));
     if (p.t === 'st') { pStat = scrub({ bat:p.bat, mood:p.mood }); neo(); }
+    if (p.t === 'av' && /^data:image\/jpeg;base64,[\w+/=]+$/.test(p.img)) localStorage.setItem('dl_pavatar', p.img);
     if (p.t === 'loc') { state.partnerLive = p.off ? null : { lat:+p.lat, lng:+p.lng, at:Date.now() }; renderHome(); renderLiveLocMarker(); }
     if (p.t === 'music') applyMusic(p);
     if (p.t === 'nudge') appendCloudNudgeRow(p.row, true);
     if (p.t === 'item' && ['memories','capsules','coupons'].includes(p.list) && !state[p.list].some(x => x.id === p.item.id)) {
       state[p.list].unshift(scrub(p.item)); saveState(); renderCapsules(); renderCoupons(); if (mapInstance) renderMemoryMarkers();
     }
-  }).subscribe(st => { if (st === 'SUBSCRIBED') { send({ t:'hello' }); sendStat(); Object.values(likes('dl_mine')).forEach(item => send({ t:'like', item })); } });
+  }).subscribe(st => { if (st === 'SUBSCRIBED') { send({ t:'hello' }); sendStat(); sendAvatar(); Object.values(likes('dl_mine')).forEach(item => send({ t:'like', item })); } });
 }
 const _start = startNudgesSync; startNudgesSync = () => { bridgeKey(); join(); _start(); };
 
