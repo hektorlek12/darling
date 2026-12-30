@@ -21,7 +21,7 @@ const NeonLayer = L.GridLayer.extend({
       draw('water', null, 0, '#082A3A'); draw('park', null, 0, '#0C2420');
       // Uzaktan yalnızca ana yollar; yakınlaştıkça ara sokaklar
       const roads = t.layers.transportation, kk = roads ? size * f / roads.extent : 0;
-      for (const [re, color, width, minZ] of [[/^minor$/, '#362F4A', 2, 15], [/^(secondary|tertiary)$/, '#5A2E8C', 3, 13], [/^primary$/, '#B9A7FF', 3, 10], [/^(motorway|trunk)$/, '#FF7A8F', 3, 0]]) {
+      for (const [re, color, width, minZ] of [[/^minor$/, '#2A2D34', 2, 15], [/^(secondary|tertiary)$/, '#5A2E8C', 3, 13], [/^primary$/, '#9B5CFF', 3, 10], [/^(motorway|trunk)$/, '#CCFF00', 3, 0]]) {
         if (!roads || c.z < minZ) continue;
         g.strokeStyle = color; g.lineWidth = width; g.lineCap = 'round'; g.beginPath();
         for (let i = 0; i < roads.length; i++) {
