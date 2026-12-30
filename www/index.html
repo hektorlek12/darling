@@ -1,6 +1,22 @@
 <!DOCTYPE html>
 <html lang="tr" class="dark">
 <head>
+<style>html.dl-boot{background:#05060A}html.dl-boot body>*{visibility:hidden!important}html.dl-boot body::after{content:"♥";position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:56px;color:#9B5CFF}</style>
+<script>
+// Daha önce giriş yapıldıysa oturum yüklenene kadar giriş ekranını gösterme
+(() => {
+  const h = document.documentElement; if (localStorage.getItem('dl_in') === '1') h.classList.add('dl-boot');
+  const start = Date.now();
+  setInterval(() => {
+    const app = document.getElementById('app-shell'); if (!app) return;
+    const inside = !app.classList.contains('hidden');
+    if (inside) { localStorage.setItem('dl_in', '1'); h.classList.remove('dl-boot'); }
+    else if (!h.classList.contains('dl-boot') && Date.now() - start > 6000) localStorage.removeItem('dl_in');
+    else if (Date.now() - start > 6000) h.classList.remove('dl-boot');
+  }, 100);
+})();
+</script>
+
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Darling</title>
@@ -3348,10 +3364,10 @@ body #app-shell nav.k-nav button[data-on] *{color:#C4A0FF!important}
       if (state.currentUserEmail && currentUser()) enterApp();
     });
   </script>
-<script src="vendor/mvt.js?v=1798608768"></script>
+<script src="vendor/mvt.js?v=1798641778"></script>
 
-<script src="darling-plus.js?v=1798608768"></script>
-<script src="neo2.js?v=1798608768"></script>
-<script src="look.js?v=1798608768"></script>
+<script src="darling-plus.js?v=1798641778"></script>
+<script src="neo2.js?v=1798641778"></script>
+<script src="look.js?v=1798641778"></script>
 </body>
 </html>

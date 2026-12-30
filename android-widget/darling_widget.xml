@@ -5,7 +5,7 @@
     android:layout_height="match_parent"
     android:background="@drawable/darling_widget_bg"
     android:orientation="vertical"
-    android:padding="12dp">
+    android:padding="14dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -17,9 +17,9 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="♥  darling"
-            android:textColor="#F43F5E"
-            android:textSize="13sp"
+            android:text="♥  Biz ikimiz"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp"
             android:textStyle="bold" />
 
         <TextView
@@ -29,14 +29,14 @@
             android:layout_marginEnd="8dp"
             android:text="Hazır"
             android:textColor="#A1A1AA"
-            android:textSize="10sp" />
+            android:textSize="12sp" />
 
         <TextView
             android:id="@+id/btn_refresh"
             android:clickable="true"
             android:focusable="true"
-            android:layout_width="28dp"
-            android:layout_height="24dp"
+            android:layout_width="34dp"
+            android:layout_height="30dp"
             android:background="@drawable/darling_widget_btn"
             android:gravity="center"
             android:text="↻"
@@ -50,6 +50,9 @@
         android:layout_height="0dp"
         android:layout_marginTop="8dp"
         android:layout_weight="1"
+        android:background="@drawable/darling_widget_btn"
+        android:backgroundTint="#35207F"
+        android:padding="12dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
@@ -67,7 +70,7 @@
                 android:maxLines="2"
                 android:text="Henüz mesaj yok — ↻ ile yenile"
                 android:textColor="#FAFAFA"
-                android:textSize="11.5sp"
+                android:textSize="15sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -79,7 +82,7 @@
                 android:maxLines="1"
                 android:text=""
                 android:textColor="#D4D4D8"
-                android:textSize="10.5sp" />
+                android:textSize="12sp" />
 
             <TextView
                 android:id="@+id/widget_msg_3"
@@ -90,7 +93,7 @@
                 android:maxLines="1"
                 android:text=""
                 android:textColor="#A1A1AA"
-                android:textSize="10sp" />
+                android:textSize="12sp" />
         </LinearLayout>
 
         <ImageView
@@ -113,59 +116,63 @@
 
         <TextView
             android:id="@+id/btn_nudge_love"
+            android:backgroundTint="#CCFF00"
             android:clickable="true"
             android:focusable="true"
             android:layout_width="0dp"
-            android:layout_height="34dp"
+            android:layout_height="42dp"
             android:layout_marginEnd="4dp"
             android:layout_weight="1"
             android:background="@drawable/darling_widget_btn"
             android:gravity="center"
             android:text="♥ Düşün"
-            android:textColor="#FAFAFA"
-            android:textSize="10sp" />
+            android:textStyle="bold"
+            android:textColor="#05060A"
+            android:textSize="12sp" />
 
         <TextView
             android:id="@+id/btn_nudge_hug"
             android:clickable="true"
             android:focusable="true"
             android:layout_width="0dp"
-            android:layout_height="34dp"
+            android:layout_height="42dp"
             android:layout_marginEnd="4dp"
             android:layout_weight="1"
             android:background="@drawable/darling_widget_btn"
             android:gravity="center"
             android:text="Özledim"
             android:textColor="#FAFAFA"
-            android:textSize="10sp" />
+            android:textSize="12sp" />
 
         <TextView
             android:id="@+id/btn_send_photo"
+            android:backgroundTint="#5CE1E6"
             android:clickable="true"
             android:focusable="true"
             android:layout_width="0dp"
-            android:layout_height="34dp"
+            android:layout_height="42dp"
             android:layout_marginEnd="4dp"
             android:layout_weight="1"
             android:background="@drawable/darling_widget_btn"
             android:gravity="center"
             android:text="Resim"
-            android:textColor="#A7F3D0"
-            android:textSize="10sp"
+            android:textColor="#05060A"
+            android:textSize="12sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/btn_quick_note"
+            android:backgroundTint="#9B5CFF"
             android:clickable="true"
             android:focusable="true"
             android:layout_width="0dp"
-            android:layout_height="34dp"
+            android:layout_height="42dp"
             android:layout_weight="1"
             android:background="@drawable/darling_widget_btn"
             android:gravity="center"
             android:text="✎ Yaz"
-            android:textColor="#FB7185"
-            android:textSize="10sp"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp"
             android:textStyle="bold" />
     </LinearLayout>
 </LinearLayout>

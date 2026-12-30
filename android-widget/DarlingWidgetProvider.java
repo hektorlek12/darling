@@ -204,7 +204,7 @@ public class DarlingWidgetProvider extends AppWidgetProvider {
                 if (code >= 200 && code < 300) {
                     fetchLatestFromSupabaseSync(appCtx, silent ? "Sessiz ✓" : "Gönderildi ✓");
                 } else {
-                    updateWidgetUi(appCtx, "Hata " + code, localLines, null, true);
+                    updateWidgetUi(appCtx, (code == 401 || code == 403 ? "Uygulamayı aç" : "Hata " + code), localLines, null, true);
                 }
             } catch (Exception e) {
                 updateWidgetUi(appCtx, "Ağ hatası", localLines, null, true);
@@ -247,7 +247,7 @@ public class DarlingWidgetProvider extends AppWidgetProvider {
             int code = conn.getResponseCode();
             if (code < 200 || code >= 300) {
                 conn.disconnect();
-                updateWidgetUi(appCtx, "Hata " + code, null, null, true);
+                updateWidgetUi(appCtx, (code == 401 || code == 403 ? "Uygulamayı aç" : "Hata " + code), null, null, true);
                 return;
             }
 

@@ -197,3 +197,5 @@ fetchCurrentlyPlayingSpotify = async () => {
   const r = await fetch('https://api.spotify.com/v1/me/player/currently-playing', { headers:{ Authorization:'Bearer ' + token } }).catch(() => null);
   if (r && !r.ok && r.status !== 401) { warned = true; showToast(r.status === 403 ? 'Spotify izin vermiyor (403): hesabı Spotify panelinde User Management’a ekle, Premium gerekir.' : 'Spotify hatası: ' + r.status, 'error'); }
 };
+
+setInterval(bridgeKey, 5000); // widget anahtarı hep güncel kalsın
