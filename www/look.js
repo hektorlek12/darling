@@ -34,13 +34,32 @@ document.addEventListener('DOMContentLoaded', () => {
     $('my-mood-select')?.classList.add('k-extra'); $('silent-toggle-btn')?.parentElement.classList.add('k-extra');
     const grid = touch.querySelector('.grid'); for (let e = grid?.nextElementSibling; e; e = e.nextElementSibling) e.classList.add('k-extra');
   }
-  home.insertAdjacentHTML('beforeend', '<button id="k-more" class="btn-secondary w-full py-2 text-sm">Daha fazla</button>');
-  $('k-more').onclick = () => { $('k-more').textContent = home.classList.toggle('k-open') ? 'Daha az' : 'Daha fazla'; };
+  // Müzik & Konum aynı ekranda; hiçbir kart gizlenmez
+  home.classList.add('k-open');
+  view.querySelector('h1').textContent = 'Müzik & Konum';
+  const loc = [...home.querySelectorAll('.glass-card')].find(c => c.textContent.includes('Canlı Konum Paylaşımı'));
+  if (loc) view.append(loc);
+  if (tab) tab.innerHTML = '<span style="font-size:16px;line-height:16px">♫</span>Müzik&amp;Konum';
   // Ayarlar: görünüm ve profil resmi
   const settings = $('view-settings');
   settings?.insertAdjacentHTML('afterbegin', '<div class="glass-card p-5"><div class="text-sm font-semibold">Profil resmi</div><div class="k-row"><span class="k-av" data-av="dl_avatar"></span><label class="btn-primary k-pick">Resim seç<input id="k-file" type="file" accept="image/*" hidden></label></div></div><div id="k-view" class="glass-card p-5"><div class="text-sm font-semibold">Harita boyu ve neon</div></div>');
   ['nx-h','nx-g'].forEach(id => { const l = $(id)?.closest('label'); if (l) $('k-view')?.append(l); });
-  // Üst başlık
+  // Üst alan yok: ayarlar alt menüde, çıkış ayarlarda
+  const nav = document.querySelector('.k-nav');
+  if (nav) {
+    const b = document.createElement('button'); b.className = nav.querySelector('[data-tab="wheel"]').className; b.dataset.tab = 'settings';
+    b.innerHTML = '<span style="font-size:16px;line-height:16px">⚙</span>Ayarlar'; b.onclick = () => navigate('settings'); nav.append(b);
+  }
+  settings?.insertAdjacentHTML('beforeend', '<button id="k-out" class="btn-secondary w-full py-3 text-sm">Çıkış yap</button>');
+  if ($('k-out')) $('k-out').onclick = () => logout();
+  // Giriş / kayıt ekranı
+  let auth = document.querySelector('[onclick*="switchAuthTab"]')?.closest('.glass-card')?.parentElement;
+  if (auth) {
+    [...auth.children].forEach(c => { if (!c.classList.contains('glass-card') && !c.querySelector('input,button')) c.style.display = 'none'; });
+    auth.querySelector('.glass-card').insertAdjacentHTML('beforebegin', '<div class="k-auth-head"><h1>Biz ikimiz</h1><p>İkinize özel alan</p></div>');
+    (auth.closest('body > div') || auth).classList.add('k-auth');
+  }
+  // Eski başlık (gizli)
   const brand = document.querySelector('#app-shell header > *:first-child');
   if (brand) brand.innerHTML = '<span class="k-av" data-av="dl_avatar"></span><span class="k-brand">Darling</span>';
   partner?.querySelector('svg,[data-lucide]')?.parentElement.setAttribute('data-av', 'dl_pavatar');

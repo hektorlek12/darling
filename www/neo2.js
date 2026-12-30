@@ -21,7 +21,7 @@ const NeonLayer = L.GridLayer.extend({
       draw('water', null, 0, '#082A3A'); draw('park', null, 0, '#0C2420');
       // Uzaktan yalnızca ana yollar; yakınlaştıkça ara sokaklar
       const roads = t.layers.transportation, kk = roads ? size * f / roads.extent : 0;
-      for (const [re, color, width, minZ] of [[/^minor$/, '#2A2745', 2, 15], [/^(secondary|tertiary)$/, '#5A2E8C', 3, 13], [/^primary$/, '#B14DFF', 3, 10], [/^(motorway|trunk)$/, '#FF2E93', 3, 0]]) {
+      for (const [re, color, width, minZ] of [[/^minor$/, '#362F4A', 2, 15], [/^(secondary|tertiary)$/, '#5A2E8C', 3, 13], [/^primary$/, '#B9A7FF', 3, 10], [/^(motorway|trunk)$/, '#FF7A8F', 3, 0]]) {
         if (!roads || c.z < minZ) continue;
         g.strokeStyle = color; g.lineWidth = width; g.lineCap = 'round'; g.beginPath();
         for (let i = 0; i < roads.length; i++) {
@@ -63,7 +63,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const map = document.getElementById('memories-map'); if (!map) return;
   map.insertAdjacentHTML('afterend', '<p class="nx-hint">Anı eklemek için haritada bir noktaya dokun.</p><label class="nx-r">Harita boyu<input id="nx-h" type="range" min="240" max="560"></label><label class="nx-r">Neon<input id="nx-g" type="range" min="0" max="2"></label>');
   const h = document.getElementById('nx-h'), g = document.getElementById('nx-g');
-  h.value = localStorage.getItem('nx_h') || 340; g.value = localStorage.getItem('nx_neon') ?? 1;
+  h.value = localStorage.getItem('nx_h') || 340; g.value = localStorage.getItem('nx_neon') ?? 0;
   const apply = () => { localStorage.setItem('nx_h', h.value); localStorage.setItem('nx_neon', g.value); map.style.setProperty('height', h.value + 'px', 'important'); document.body.dataset.neon = g.value; if (typeof mapInstance !== 'undefined') mapInstance?.invalidateSize(); };
   h.oninput = g.oninput = apply; apply();
   const nav0 = navigate; navigate = (...a) => { const r = nav0(...a); if (a[0] === 'map') setTimeout(() => { mapInstance?.invalidateSize(); const c = state.myLiveCoords; if (c) mapInstance?.setView([c.lat, c.lng], 16); }, 300); return r; };
