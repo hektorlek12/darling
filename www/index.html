@@ -194,6 +194,17 @@ body #app-shell nav.k-nav{border:2px solid #9B5CFF!important;border-radius:999px
 body #app-shell nav.k-nav button[data-on]{background:transparent!important;color:#C4A0FF!important}
 body #app-shell nav.k-nav button[data-on] *{color:#C4A0FF!important}
 </style>
+<style>
+body .k-msg{max-width:82%;width:fit-content;border:0!important;border-radius:20px!important;gap:10px}
+body .k-msg.k-me{margin-left:auto;background:var(--me)!important;border-bottom-right-radius:6px!important}
+body .k-msg.k-me,body .k-msg.k-me *{color:var(--me-t)!important}
+body .k-msg.k-them{margin-right:auto;background:var(--them)!important;border-bottom-left-radius:6px!important}
+body .k-msg.k-them,body .k-msg.k-them *{color:var(--them-t)!important}
+.k-info small{color:#C4A0FF;font-weight:700}.k-info div{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.k-info span{font-size:11px;color:#8D96B0}.k-info b{display:block;font-size:19px;color:#fff}
+.k-col{display:flex;justify-content:space-between;align-items:center;font-size:13px}.k-col input{width:52px;height:32px;background:none;border:0}
+#k-undo{margin-top:12px}.leaflet-control-attribution{font-size:8px!important}
+</style>
 </head>
 <body class="bg-[#09090b] text-zinc-100 antialiased selection:bg-rose-500/30 selection:text-white">
 
@@ -3364,10 +3375,11 @@ body #app-shell nav.k-nav button[data-on] *{color:#C4A0FF!important}
       if (state.currentUserEmail && currentUser()) enterApp();
     });
   </script>
-<script src="vendor/mvt.js?v=1798641778"></script>
+<script src="vendor/mvt.js?v=1798666220"></script>
 
-<script src="darling-plus.js?v=1798641778"></script>
-<script src="neo2.js?v=1798641778"></script>
-<script src="look.js?v=1798641778"></script>
+<script src="darling-plus.js?v=1798666220"></script>
+<script src="neo2.js?v=1798666220"></script>
+<script src="look.js?v=1798666220"></script>
+<script src="extra.js?v=1798666220"></script>
 </body>
 </html>

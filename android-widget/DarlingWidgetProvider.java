@@ -190,7 +190,7 @@ public class DarlingWidgetProvider extends AppWidgetProvider {
                 String payloadText = (imageUrl != null && !imageUrl.isEmpty()) ? ("[FOTO] " + imageUrl) : text;
                 JSONObject obj = new JSONObject();
                 obj.put("couple_key", appCtx.getSharedPreferences("darling_couple", 0).getString("key", "default"));
-                obj.put("sender_name", silent ? "Darling (Sessiz)" : "Darling");
+                obj.put("sender_name", appCtx.getSharedPreferences("darling_couple", 0).getString("me", "Darling"));
                 obj.put("type", (imageUrl != null && !imageUrl.isEmpty()) ? "photo" : "text");
                 obj.put("text", payloadText);
 
@@ -268,6 +268,9 @@ public class DarlingWidgetProvider extends AppWidgetProvider {
                 JSONObject item = arr.optJSONObject(i);
                 if (item == null) continue;
                 String sender = item.optString("sender_name", "Partner");
+                    try {
+                        sender = new org.json.JSONObject(appCtx.getSharedPreferences("darling_couple", 0).getString("names", "{}")).optString(sender, sender);
+                    } catch (Exception ignored) {}
                 if (sender.length() > 14) sender = sender.substring(0, 14);
                 String rawText = item.optString("text", "");
                 String type = item.optString("type", "text");

@@ -17,11 +17,12 @@ function join() {
   if (live || !sb || !hasKey()) return;
   live = sb.channel('couple-' + coupleKey()).on('broadcast', { event:'m' }, ({ payload:p }) => {
     if (p.t === 'like') theirLike(p.item);
-    if (p.t === 'hello') { sendStat(); sendAvatar(); }
+    if (p.t === 'hello') { sendStat(); sendAvatar(); if (state.locationSharing && state.myLiveCoords) send({ t:'loc', ...state.myLiveCoords }); if (L$('dl_nick_me')) send({ t:'nick', name:L$('dl_nick_me') }); }
     if (p.t === 'hello') Object.values(likes('dl_mine')).forEach(item => send({ t:'like', item }));
-    if (p.t === 'st') { pStat = scrub({ bat:p.bat, mood:p.mood }); neo(); }
+    if (p.t === 'st') { pStat = scrub({ bat:p.bat, mood:p.mood }); localStorage.setItem('dl_pstat', JSON.stringify(pStat)); neo(); }
     if (p.t === 'av' && /^data:image\/jpeg;base64,[\w+/=]+$/.test(p.img)) localStorage.setItem('dl_pavatar', p.img);
-    if (p.t === 'loc') { state.partnerLive = p.off ? null : { lat:+p.lat, lng:+p.lng, at:Date.now() }; renderHome(); renderLiveLocMarker(); }
+    if (p.t === 'nick') { localStorage.setItem('dl_nick_theirs', scrub(String(p.name || '').slice(0, 20))); renderHome(); }
+    if (p.t === 'loc') { state.partnerLive = p.off ? null : { lat:+p.lat, lng:+p.lng, at:Date.now() }; saveState(); renderHome(); renderLiveLocMarker(); }
     if (p.t === 'music') applyMusic(p);
     if (p.t === 'nudge') appendCloudNudgeRow(p.row, true);
     if (p.t === 'item' && ['memories','capsules','coupons'].includes(p.list) && !state[p.list].some(x => x.id === p.item.id)) {
