@@ -177,3 +177,13 @@ document.addEventListener('DOMContentLoaded', () => {
     if (e.textContent !== s) e.textContent = s;
   }, 1000);
 });
+
+// Gönderen adı bilinmeyen eski widget mesajlarında "Darling" yazma
+const _home11 = renderHome;
+renderHome = () => {
+  _home11();
+  document.querySelectorAll('.k-msg .text-xs').forEach(t => {
+    const n = document.createTreeWalker(t, NodeFilter.SHOW_TEXT).nextNode();
+    if (n) n.nodeValue = n.nodeValue.replace(/^(Darling|Sevgilim)( \(Sessiz\))?(?=:)/, m => n.nodeValue.startsWith('Darling') ? 'Widget' : m);
+  });
+};

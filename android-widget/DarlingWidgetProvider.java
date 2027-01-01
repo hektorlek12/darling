@@ -272,6 +272,7 @@ public class DarlingWidgetProvider extends AppWidgetProvider {
                         sender = new org.json.JSONObject(appCtx.getSharedPreferences("darling_couple", 0).getString("names", "{}")).optString(sender, sender);
                     } catch (Exception ignored) {}
                 if (sender.length() > 14) sender = sender.substring(0, 14);
+                String who = sender.startsWith("Darling") ? "" : sender + ": ";
                 String rawText = item.optString("text", "");
                 String type = item.optString("type", "text");
                 if ("spotify_sync".equals(type) || rawText.startsWith("[SPOTIFY_SYNC]")) continue;
@@ -281,9 +282,9 @@ public class DarlingWidgetProvider extends AppWidgetProvider {
                     if (latestPhotoUrl == null && cleanUrl.startsWith("http")) {
                         latestPhotoUrl = cleanUrl;
                     }
-                    if (lines.size() < 3) lines.add(sender + ": \uD83D\uDCF7 Fotoğraf");
+                    if (lines.size() < 3) lines.add(who + "\uD83D\uDCF7 Fotoğraf");
                 } else if (!rawText.trim().isEmpty() && lines.size() < 3) {
-                    lines.add(sender + ": " + rawText);
+                    lines.add(who + rawText);
                 }
             }
 
