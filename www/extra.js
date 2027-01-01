@@ -42,7 +42,7 @@ renderLiveLocMarker = () => {
 // Aynı öneri tekrar gelmesin + sola kaydırılanı geri al
 const hist = () => JSON.parse(L$('dl_hist') || '[]');
 const unseen = i => !seenMediaIds.has(String(i.id));
-const _resh = reshuffleInfiniteDeck;
+const _resh = reshuffleInfiniteDeck; const _resh_base = reshuffleInfiniteDeck;
 reshuffleInfiniteDeck = () => {
   _resh();
   const fresh = currentDeck.filter(unseen);
@@ -77,4 +77,53 @@ document.addEventListener('DOMContentLoaded', () => {
     i.onchange = () => { localStorage.setItem(key, scrub(i.value.trim())); if (key === 'dl_nick_me') send({ t:'nick', name:L$(key) }); renderHome(); };
   });
   setInterval(chat, 3000);
+});
+
+// Bir kez gösterilen öneri bir daha gelmez (liste konumu da saklanır)
+(() => {
+  JSON.parse(L$(SEEN_MEDIA_KEY) || '[]').forEach(k => seenMediaIds.add(k));
+  Object.assign(infiniteCursor, JSON.parse(L$('dl_cursor') || '{}'), { loading:false });
+  const keys = i => [String(i.id), 't:' + String(i.title || '').toLowerCase()];
+  const isNew = i => i.category === 'yemek' || keys(i).every(k => !seenMediaIds.has(k));
+  const see = i => { if (i.category === 'yemek') return; keys(i).forEach(k => seenMediaIds.add(k)); localStorage.setItem(SEEN_MEDIA_KEY, JSON.stringify([...seenMediaIds].slice(-20000))); };
+  markMediaSeen = () => {};
+  const draw = renderSwipeDeck; let tries = 0;
+  renderSwipeDeck = () => {
+    if (currentDeck.length >= 2) { tries = 0; draw(); see(currentDeck[0]); return; }
+    const box = document.getElementById('swipe-deck-container');
+    if (box) box.innerHTML = '<div class="glass-card p-6 text-sm text-center">' + (tries < 8 ? 'Yeni öneriler aranıyor…' : 'Şimdilik yeni öneri yok. İnternetini kontrol edip daha sonra tekrar dene.') + '</div>';
+    if (tries++ < 8) setTimeout(async () => { await ensureInfiniteDeck(true); currentDeck = currentDeck.filter(isNew); localStorage.setItem('dl_cursor', JSON.stringify(infiniteCursor)); renderSwipeDeck(); }, 900);
+  };
+  reshuffleInfiniteDeck = () => {
+    _resh_base(); tries = 0; currentDeck = currentDeck.filter(isNew); renderSwipeDeck();
+  };
+  setInterval(() => localStorage.setItem('dl_cursor', JSON.stringify(infiniteCursor)), 4000);
+  undoSwipe = () => {
+    const h = hist(), item = h.pop(); if (!item) return showToast('Geri alınacak bir şey yok.', 'error');
+    localStorage.setItem('dl_hist', JSON.stringify(h));
+    if (currentDeck[0]?.id !== item.id) currentDeck.unshift(item);
+    if (currentDeck.length >= 2) draw(); else { currentDeck.push(item); draw(); currentDeck.pop(); }
+  };
+})();
+
+// Konum sunucuda saklanır: partnerin uygulaması kapalıyken de mesafe görünür
+const locApi = (query, opt = {}) => fetch(SUPABASE_URL + '/rest/v1/couple_locations' + query, { ...opt, headers:{ apikey:SUPABASE_PUBLISHABLE_KEY, 'x-couple-key':coupleKey(), 'Content-Type':'application/json', Prefer:'resolution=merge-duplicates' } }).catch(() => null);
+async function syncLocation() {
+  const me = currentUser()?.email; if (!me || !hasKey() || document.hidden) return;
+  const m = state.myLiveCoords;
+  if (state.locationSharing && m) await locApi('?on_conflict=couple_key,sender', { method:'POST', body:JSON.stringify({ couple_key:coupleKey(), sender:me, lat:m.lat, lng:m.lng, at:new Date().toISOString() }) });
+  else await locApi('?sender=eq.' + encodeURIComponent(me), { method:'DELETE' });
+  const r = await locApi('?select=lat,lng,at&sender=neq.' + encodeURIComponent(me) + '&order=at.desc&limit=1'); if (!r?.ok) return;
+  const p = (await r.json())[0];
+  state.partnerLive = p ? { lat:p.lat, lng:p.lng, at:Date.parse(p.at) } : null; saveState(); renderHome(); if (mapInstance) renderLiveLocMarker();
+}
+function distanceText() {
+  const e = document.getElementById('k-dist'); if (!e) return;
+  const a = state.myLiveCoords, b = state.partnerLive;
+  e.textContent = !state.locationSharing ? 'Mesafe için dokun: konumunu aç' : !a ? 'Konumun alınıyor…' : !b ? 'Partnerinin konumu bekleniyor' : nickP() + ' ile aranızda ' + (L.latLng(a.lat, a.lng).distanceTo([b.lat, b.lng]) / 1000).toFixed(1) + ' km';
+}
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelector('.k-info')?.insertAdjacentHTML('afterbegin', '<button id="k-dist" style="width:100%;text-align:left;font-size:20px;font-weight:700;margin-bottom:8px"></button>');
+  const b = document.getElementById('k-dist'); if (b) b.onclick = () => { if (!state.locationSharing) toggleLocationSharing(); };
+  setInterval(distanceText, 1000); setInterval(syncLocation, 15000); setTimeout(syncLocation, 3000);
 });
