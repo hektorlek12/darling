@@ -127,3 +127,53 @@ document.addEventListener('DOMContentLoaded', () => {
   const b = document.getElementById('k-dist'); if (b) b.onclick = () => { if (!state.locationSharing) toggleLocationSharing(); };
   setInterval(distanceText, 1000); setInterval(syncLocation, 15000); setTimeout(syncLocation, 3000);
 });
+
+// Anlık fotoğraf, mesaj silme, gerçek çevrimiçi durumu, Spotify'ı uyandırma
+let seenAt = +L$('dl_seen') || 0, online = false, woke = '';
+function onExtra(p) {
+  if (p.t === 'on' || p.t === 'off') { online = p.t === 'on'; seenAt = Date.now(); localStorage.setItem('dl_seen', seenAt); }
+  if (p.t === 'del') { state.nudges = state.nudges.filter(n => !(n.text === p.text && (n.imageUrl || '') === p.img)); saveState(); renderHome(); }
+}
+const ping = () => send({ t: document.hidden ? 'off' : 'on' });
+async function removeMsg(n) {
+  if (!confirm('Bu mesaj iki taraftan da silinsin mi?')) return;
+  const at = n.createdAt || Number(String(n.id).slice(1)) || Date.now(), iso = d => new Date(d).toISOString();
+  const q = String(n.id).startsWith('sb_') ? 'id=eq.' + String(n.id).slice(3)
+    : 'text=eq.' + encodeURIComponent(n.imageUrl ? '[FOTO] ' + n.imageUrl : n.text) + '&created_at=gte.' + iso(at - 90000) + '&created_at=lte.' + iso(at + 90000);
+  const r = await fetch(SUPABASE_URL + '/rest/v1/nudges?' + q, { method:'DELETE', headers:{ apikey:SUPABASE_PUBLISHABLE_KEY, 'x-couple-key':coupleKey() } }).catch(() => null);
+  if (!r?.ok) return showToast('Silinemedi, internetini kontrol et.', 'error');
+  send({ t:'del', text:n.text, img:n.imageUrl || '' });
+  state.nudges = state.nudges.filter(x => x !== n); saveState(); renderHome();
+}
+function delButtons() {
+  const used = new Set();
+  document.querySelectorAll('.k-msg').forEach(b => {
+    const src = b.querySelector('img')?.getAttribute('src');
+    const n = (state.nudges || []).find(x => !used.has(x) && (src ? x.imageUrl === src : x.text && b.textContent.includes(x.text)));
+    if (!n) return; used.add(n); if (b.querySelector('.k-del')) return;
+    const x = document.createElement('span'); x.className = 'k-del'; x.textContent = '✕'; x.style.cssText = 'padding:4px 6px;opacity:.6;cursor:pointer';
+    x.onclick = e => { e.stopPropagation(); removeMsg(n); }; b.append(x);
+  });
+}
+const _home10 = renderHome; renderHome = () => { _home10(); delButtons(); };
+const _music = applyMusic;
+applyMusic = async p => {
+  await _music(p); if (!state.musicSynced || !p.playing || !/^spotify:track:\w+$/.test(p.uri)) return;
+  const auth = { Authorization:'Bearer ' + localStorage.getItem('darling_spotify_token') };
+  const d = await fetch('https://api.spotify.com/v1/me/player/devices', { headers:auth }).then(r => r.json()).catch(() => null);
+  if (!d?.devices || d.devices.some(x => x.is_active)) return;
+  if (d.devices[0]) { await fetch('https://api.spotify.com/v1/me/player', { method:'PUT', headers:auth, body:JSON.stringify({ device_ids:[d.devices[0].id] }) }); setTimeout(() => playSpotifyTrackAt(p.uri, p.pos + Date.now() - p.at), 800); }
+  else if (woke !== p.uri) { woke = p.uri; location.href = p.uri; }
+};
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelector('.k-info')?.insertAdjacentHTML('afterend', '<label class="btn-primary" style="display:block;text-align:center;padding:18px;border-radius:40px;font-weight:800;font-size:16px">📷 Anlık fotoğraf çek<input id="k-cam" type="file" accept="image/*" capture="environment" hidden></label>');
+  const c = document.getElementById('k-cam'); if (c) c.onchange = e => { handleWidgetPhotoUpload(e); };
+  document.addEventListener('visibilitychange', ping); setInterval(ping, 15000); setTimeout(ping, 2000);
+  setInterval(() => {
+    delButtons();
+    const e = document.getElementById('partner-mood-text'); if (!e || !currentUser()?.partnerEmail) return;
+    const mood = JSON.parse(L$('dl_pstat') || '{}').mood;
+    const s = (online && Date.now() - seenAt < 40000 ? '🟢 Çevrimiçi' : seenAt ? 'Son görülme ' + new Date(seenAt).toLocaleTimeString('tr-TR', { hour:'2-digit', minute:'2-digit' }) : 'Çevrimdışı') + (mood ? ' • ' + mood : '');
+    if (e.textContent !== s) e.textContent = s;
+  }, 1000);
+});

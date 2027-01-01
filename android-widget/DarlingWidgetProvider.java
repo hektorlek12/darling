@@ -300,7 +300,7 @@ public class DarlingWidgetProvider extends AppWidgetProvider {
             Bitmap bmp = latestPhotoUrl != null ? downloadScaledBitmap(latestPhotoUrl, 180) : null;
             updateWidgetUi(appCtx, badgeAfter, Arrays.asList(l0, l1, l2), bmp, bmp != null);
         } catch (Exception e) {
-            updateWidgetUi(appCtx, "Çevrimdışı", null, null, true);
+            updateWidgetUi(appCtx, "Bağlantı yok ↻ " + e.getClass().getSimpleName(), null, null, true);
         }
     }
 

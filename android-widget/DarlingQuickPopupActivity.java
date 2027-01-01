@@ -159,7 +159,22 @@ public class DarlingQuickPopupActivity extends Activity {
         closePopup();
     }
 
+    private static Uri camUri;
+
     private void openPhotoPicker() {
+        try {
+            camUri = getContentResolver().insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, new android.content.ContentValues());
+            Intent cam = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
+            cam.putExtra(android.provider.MediaStore.EXTRA_OUTPUT, camUri);
+            cam.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivityForResult(cam, REQ_PICK_PHOTO);
+        } catch (Exception e) {
+            camUri = null;
+            openGallery();
+        }
+    }
+
+    private void openGallery() {
         Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
         pick.setType("image/*");
         pick.addCategory(Intent.CATEGORY_OPENABLE);
@@ -170,7 +185,7 @@ public class DarlingQuickPopupActivity extends Activity {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQ_PICK_PHOTO) {
-            Uri uri = data != null ? data.getData() : null;
+            Uri uri = data != null && data.getData() != null ? data.getData() : (resultCode == RESULT_OK ? camUri : null);
             if (resultCode == RESULT_OK && uri != null) {
                 boolean isSilent = silentBox != null && silentBox.isChecked();
                 Toast.makeText(this, "Fotoğraf yükleniyor...", Toast.LENGTH_SHORT).show();

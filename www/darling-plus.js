@@ -22,6 +22,7 @@ function join() {
     if (p.t === 'st') { pStat = scrub({ bat:p.bat, mood:p.mood }); localStorage.setItem('dl_pstat', JSON.stringify(pStat)); neo(); }
     if (p.t === 'av' && /^data:image\/jpeg;base64,[\w+/=]+$/.test(p.img)) localStorage.setItem('dl_pavatar', p.img);
     if (p.t === 'nick') { localStorage.setItem('dl_nick_theirs', scrub(String(p.name || '').slice(0, 20))); renderHome(); }
+    onExtra(p);
     if (p.t === 'loc') { state.partnerLive = p.off ? null : { lat:+p.lat, lng:+p.lng, at:Date.now() }; saveState(); renderHome(); renderLiveLocMarker(); }
     if (p.t === 'music') applyMusic(p);
     if (p.t === 'nudge') appendCloudNudgeRow(p.row, true);
