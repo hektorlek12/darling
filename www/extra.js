@@ -187,3 +187,20 @@ renderHome = () => {
     if (n) n.nodeValue = n.nodeValue.replace(/^(Darling|Sevgilim)( \(Sessiz\))?(?=:)/, m => n.nodeValue.startsWith('Darling') ? 'Widget' : m);
   });
 };
+
+// Mesajlarda tam tarih ve saat
+function fullDates() {
+  const used = new Set();
+  document.querySelectorAll('.k-msg').forEach(b => {
+    const src = b.querySelector('img')?.getAttribute('src');
+    const n = (state.nudges || []).find(x => !used.has(x) && (src ? x.imageUrl === src : x.text && b.textContent.includes(x.text)));
+    if (!n) return; used.add(n);
+    const at = n.createdAt || Number(String(n.id).slice(1)); if (!at || b.querySelector('.k-date')) return;
+    const d = new Date(at); if (isNaN(d)) return;
+    [...b.querySelectorAll('*')].filter(e => !e.children.length && /^\d{2}:\d{2}$/.test(e.textContent.trim())).forEach(e => e.remove());
+    const s = document.createElement('small'); s.className = 'k-date'; s.style.cssText = 'display:block;width:100%;font-size:10px;opacity:.65';
+    s.textContent = d.toLocaleString('tr-TR', { day:'numeric', month:'long', year:'numeric', weekday:'short', hour:'2-digit', minute:'2-digit' });
+    b.style.flexWrap = 'wrap'; b.append(s);
+  });
+}
+setInterval(fullDates, 1000);
